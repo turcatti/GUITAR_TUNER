@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#05080A">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Tuner">
+<title>Tuner</title>
+<link rel="preload" href="fonts/outfit-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+
+<!-- 11 · Microphone permission  /  12 · Microphone blocked -->
+<section id="perm" class="screen perm" hidden>
+  <svg class="bg" viewBox="0 0 390 844" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    <defs>
+      <filter id="perm-soft" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="40"/></filter>
+      <filter id="perm-grain"><feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" stitchTiles="stitch"/><feColorMatrix values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0.5 0 0 0 -0.12"/></filter>
+    </defs>
+    <rect width="390" height="844" fill="#05080A"/>
+    <g filter="url(#perm-soft)">
+      <ellipse cx="40" cy="664" rx="150" ry="320" fill="#0E4A4E"/>
+      <ellipse cx="360" cy="604" rx="130" ry="360" fill="#0E4A4E"/>
+      <ellipse id="perm-plume" cx="195" cy="784" rx="190" ry="230" fill="#3D8BFF" opacity="0.6"/>
+      <ellipse id="perm-core" cx="175" cy="864" rx="150" ry="120" fill="#2E5BD9" opacity="0.6"/>
+    </g>
+    <rect width="390" height="844" filter="url(#perm-grain)" opacity="0.55"/>
+  </svg>
+
+  <span class="perm-icon" aria-hidden="true">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0"/><path d="M12 18v3"/>
+      <path class="mic-slash" d="M4 4l16 16" style="display:none"/>
+    </svg>
+  </span>
+  <h1 id="perm-title">The tuner needs to hear your instrument</h1>
+  <p id="perm-text">Sound is analyzed on your device. Nothing is recorded or sent.</p>
+  <ol id="perm-steps" hidden>
+    <li><span>1</span>Open the iPhone Settings app</li>
+    <!-- PENDING (SPEC 7.2 / 11.1): exact path to the microphone setting, to be confirmed on an iPhone with iOS 26 -->
+    <li><span>2</span>[EXACT PATH TO THE MICROPHONE SETTING — confirm on iOS 26]</li>
+    <li><span>3</span>Choose Allow and come back to the tuner</li>
+  </ol>
+  <div class="perm-actions">
+    <button id="perm-btn" class="btn-glass-strong" type="button">Allow microphone</button>
+    <span id="perm-foot" class="perm-foot">Your iPhone will ask you to confirm.</span>
+  </div>
+</section>
+
+<!-- Tuner (Etapa 2: plain reading; the full screen comes in Etapa 3) -->
+<section id="tuner" class="screen tuner" hidden>
+  <div class="note-wrap" aria-live="off">
+    <span id="note" class="note" hidden></span><span id="octave" class="octave" hidden></span>
+    <span id="idle" class="play-a-string">Play a string</span>
+  </div>
+  <div id="freq" class="freq">&nbsp;</div>
+  <div id="status" class="status">No signal</div>
+  <div id="cents" class="cents-readout">&nbsp;</div>
+</section>
+
+<script type="module" src="src/app.js"></script>
+</body>
+</html>
