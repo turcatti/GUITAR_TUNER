@@ -10,7 +10,7 @@ const REFINE_CUTOFF = 5; // low-pass cutoff for refinement, × fundamental
 const SKIP_RADIANS = 16; // filter start-up skipped, in radians of the cutoff
 
 // ---------- FFT (in-place, radix-2, complex) ----------
-function fft(re, im, inverse) {
+export function fft(re, im, inverse) {
   const n = re.length;
   for (let i = 1, j = 0; i < n; i++) {
     let bit = n >> 1;
@@ -219,7 +219,7 @@ function lowpass(input, out, fc, sr) {
 // the whole stream, with state kept between blocks, removes that noise without
 // start-up transients inside the analysis window.
 
-export const BAND_LOW = 25; // Hz, 2nd-order high-pass (rumble, handling noise)
+export const BAND_LOW = 25; // Hz, default 4th-order high-pass (rumble, handling noise)
 export const BAND_HIGH = 1500; // Hz, 4th-order Butterworth low-pass (hiss)
 
 function biquadCoefs(type, fc, q, sr) {
@@ -234,8 +234,11 @@ function biquadCoefs(type, fc, q, sr) {
 }
 
 export function createInputStream({ sampleRate, windowSize = 4096, low = BAND_LOW, high = BAND_HIGH } = {}) {
+  // 4th-order Butterworth high-pass: room rumble (fans, AC, handling) sits
+  // just below the lowest strings and must be cut steeply.
   const stages = [
-    biquadCoefs('highpass', low, Math.SQRT1_2, sampleRate),
+    biquadCoefs('highpass', low, 0.5411961, sampleRate),
+    biquadCoefs('highpass', low, 1.306563, sampleRate),
     biquadCoefs('lowpass', high, 0.5411961, sampleRate),
     biquadCoefs('lowpass', high, 1.306563, sampleRate),
   ];

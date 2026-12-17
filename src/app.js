@@ -1,18 +1,19 @@
 // Bump ?v= on every deploy until the service worker (Etapa 6) handles caching: index.html, src/app.js, src/audio.js.
-export const VERSION = 8;
-import { primeAudio, openMic, startLoop, micPermission, debugInfo, recordRaw } from './audio.js?v=8';
-import { nearestNote, cents, A4_DEFAULT } from './music.js?v=8';
+export const VERSION = 9;
+import { primeAudio, openMic, startLoop, micPermission, debugInfo, recordRaw } from './audio.js?v=9';
+import { nearestNote, cents, A4_DEFAULT } from './music.js?v=9';
 
 const $ = (id) => document.getElementById(id);
 const GRANTED_KEY = 'tuner.micGranted';
 
-// Reading gates, measured on band-passed input (tests/pitch.test.mjs):
-// no wrong notes at confidence ≥ 0.92, even with the string only ~3 dB above
-// broadband noise; noise alone stays below 0.55.
-const CONFIDENT = 0.92; // to start showing a note
-const KEEP = 0.75; // to keep showing it while the string rings down (same note, within 50 cents)
+// Reading gates for the harmonic detector. PROVISIONAL: set from one iPhone
+// recording (string: confidence 0.75–0.83, score 5–8; room noise: confidence
+// mostly < 0.45, score < 5). To be calibrated on more recordings.
+const CONFIDENT = 0.7; // to start showing a note…
+const MIN_SCORE = 5; // …with harmonics this far above the noise
+const KEEP = 0.55; // to keep showing it while the string rings down (same note, within 35 cents of where it started)
 const MIN_DB = -75; // only true silence; confidence does the real gating
-const GOOD_CONF = 0.97; // at or above this: "Good signal", else "Fair signal"
+const GOOD_CONF = 0.9; // with a score ≥ 2 × MIN_SCORE: "Good signal", else "Fair signal"
 const HOLD_MS = 300; // keep the last reading this long before showing "Play a string"
 
 let a4 = A4_DEFAULT;
@@ -82,7 +83,8 @@ async function boot() {
 
 // ---------- reading view ----------
 let lastGood = 0;
-let heldFreq = 0;
+let heldFreq = 0; // frequency when the current note started showing
+let heldMidi = -1;
 
 function fmtCents(c) {
   const r = Math.round(c);
@@ -92,26 +94,27 @@ function fmtCents(c) {
 
 function onReading(reading) {
   if (DEBUG) updateDebug(reading);
-  const { freq = 0, confidence = 0, db = -Infinity } = reading || {};
+  const { freq = 0, confidence = 0, db = -Infinity, score = 0, warmup = false } = reading || {};
   const now = performance.now();
-  const audible = freq > 0 && db > MIN_DB;
-  const enter = audible && confidence >= CONFIDENT;
-  const keep = audible && heldFreq > 0 && now - lastGood <= HOLD_MS &&
-    confidence >= KEEP && Math.abs(cents(freq, heldFreq)) < 50;
+  const audible = freq > 0 && db > MIN_DB && !warmup;
+  const enter = audible && confidence >= CONFIDENT && score >= MIN_SCORE;
+  const keep = audible && heldFreq > 0 && now - lastGood <= HOLD_MS && confidence >= KEEP &&
+    Math.abs(cents(freq, heldFreq)) < 35 && nearestNote(freq, a4).midi === heldMidi;
   if (enter || keep) {
     lastGood = now;
-    heldFreq = freq;
+    if (enter && !keep) { heldFreq = freq; heldMidi = nearestNote(freq, a4).midi; }
     const n = nearestNote(freq, a4);
     $('note').textContent = n.name;
     $('octave').textContent = n.octave;
     $('note').hidden = $('octave').hidden = false;
     $('idle').hidden = true;
     $('freq').textContent = `${freq.toFixed(1)} Hz`;
-    const quality = confidence >= GOOD_CONF ? 'Good signal' : 'Fair signal';
+    const quality = confidence >= GOOD_CONF && score >= 2 * MIN_SCORE ? 'Good signal' : 'Fair signal';
     $('status').textContent = `${quality} · A4 ${a4} Hz`;
     $('cents').textContent = fmtCents(n.cents);
   } else if (now - lastGood > HOLD_MS) {
     heldFreq = 0;
+    heldMidi = -1;
     $('note').hidden = $('octave').hidden = true;
     $('idle').hidden = false;
     $('freq').innerHTML = '&nbsp;';
@@ -142,7 +145,7 @@ function wavBlob(samples, sampleRate) {
 function addRecordButton() {
   const btn = document.createElement('button');
   btn.type = 'button';
-  btn.textContent = 'Record 5 s';
+  btn.textContent = 'Record 15 s';
   btn.style.cssText = 'position:fixed;top:calc(env(safe-area-inset-top) + 12px);right:12px;z-index:100;padding:10px 14px;border-radius:10px;border:1px solid #9f9;background:rgba(0,0,0,.7);color:#9f9;font:13px ui-monospace,Menlo,monospace';
   let file = null;
   btn.addEventListener('click', async () => {
@@ -158,7 +161,7 @@ function addRecordButton() {
     }
     btn.disabled = true;
     btn.textContent = 'Recording…';
-    const { samples, sampleRate } = await recordRaw(5);
+    const { samples, sampleRate } = await recordRaw(15);
     const stamp = new Date().toISOString().slice(11, 19).replace(/:/g, '');
     file = new File([wavBlob(samples, sampleRate)], `tuner-raw-${stamp}.wav`, { type: 'audio/wav' });
     btn.disabled = false;
@@ -175,7 +178,7 @@ function updateDebug(r) {
     document.body.appendChild(debugEl);
   }
   const now = performance.now();
-  if (r) history.push([now, r.db, r.confidence, r.freq]);
+  if (r) history.push([now, r.db, r.confidence, r.freq, r.score]);
   while (history.length && now - history[0][0] > 5000) history.shift();
   if (now - lastDebug < 200) return;
   lastDebug = now;
@@ -188,15 +191,15 @@ function updateDebug(r) {
   const fmt = (h) => {
     if (!h) return '–';
     const n = h[3] > 0 ? nearestNote(h[3], a4) : null;
-    return `${h[1].toFixed(1)} dBFS  conf ${h[2].toFixed(3)}  ${h[3].toFixed(2)} Hz${n ? ' ' + n.full : ''}`;
+    return `${h[1].toFixed(1)} dBFS  conf ${h[2].toFixed(2)}  score ${(h[4] || 0).toFixed(1)}  ${h[3].toFixed(1)} Hz${n ? ' ' + n.full : ''}`;
   };
   debugEl.textContent = [
     `v${VERSION}  ctx: ${d.ctx}  sr: ${d.sampleRate}  track: ${d.track}`,
     `mic: ${['sampleRate','channelCount','echoCancellation','noiseSuppression','autoGainControl'].map((k) => `${k}=${d.settings[k]}`).join(' ')}`,
-    r ? `now:     ${fmt([0, r.db, r.confidence, r.freq])}` : 'now: no audio frames',
+    r ? `now:     ${fmt([0, r.db, r.confidence, r.freq, r.score])}` : 'now: no audio frames',
     `loudest 5s: ${fmt(loud)}`,
     `surest 5s:  ${fmt(sure)}`,
-    `gates: enter conf >= ${CONFIDENT}, keep >= ${KEEP}, level > ${MIN_DB} dBFS`,
+    `gates: enter conf >= ${CONFIDENT} & score >= ${MIN_SCORE}, keep >= ${KEEP}`,
   ].join('\n');
 }
 

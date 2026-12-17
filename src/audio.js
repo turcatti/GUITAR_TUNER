@@ -1,9 +1,12 @@
 // Microphone capture and the detection loop.
-import { createDetector, createInputStream } from './pitch.js?v=8';
+import { createInputStream } from './pitch.js?v=9';
+import { createHarmonicDetector } from './harmonic.js?v=9';
 
-const WORKLET_URL = new URL('./capture-worklet.js', import.meta.url).pathname + '?v=8';
+const WORKLET_URL = new URL('./capture-worklet.js', import.meta.url).pathname + '?v=9';
 
-export const WINDOW = 4096;
+export const WINDOW = 8192; // ~170 ms at 48 kHz
+const DETECT_EVERY_MS = 33; // ~30 readings per second is plenty for the display
+const WARMUP_MS = 600; // the noise floor is learned first; readings before this are not shown
 
 let ctx = null;
 let stream = null;
@@ -13,6 +16,9 @@ let sink = null;
 let detector = null;
 let input = null; // band-passed ring buffer
 let rafId = 0;
+let startedAt = 0;
+let lastDetect = 0;
+let last = null;
 
 function newContext() {
   ctx = new (window.AudioContext || window.webkitAudioContext)();
@@ -47,8 +53,9 @@ async function wire() {
   try { source && source.disconnect(); } catch {}
   try { capture && capture.disconnect(); } catch {}
   source = ctx.createMediaStreamSource(stream);
-  input = createInputStream({ sampleRate: ctx.sampleRate, windowSize: WINDOW });
-  detector = createDetector({ sampleRate: ctx.sampleRate, windowSize: WINDOW });
+  detector = createHarmonicDetector({ sampleRate: ctx.sampleRate, windowSize: WINDOW });
+  input = createInputStream({ sampleRate: ctx.sampleRate, windowSize: detector.inputSize });
+  startedAt = performance.now();
   if (ctx.audioWorklet) {
     await ctx.audioWorklet.addModule(WORKLET_URL);
     capture = new AudioWorkletNode(ctx, 'capture', { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [1] });
@@ -98,10 +105,15 @@ export async function openMic() {
 export function startLoop(onReading) {
   cancelAnimationFrame(rafId);
   const tick = () => {
+    const now = performance.now();
     if (input && input.ready && ctx && ctx.state === 'running') {
-      const r = detector.detect(input.window());
-      r.db = 20 * Math.log10(r.rms || 1e-9);
-      onReading(r);
+      if (now - lastDetect >= DETECT_EVERY_MS || !last) {
+        lastDetect = now;
+        last = detector.detect(input.window());
+        last.db = 20 * Math.log10(last.rms || 1e-9);
+        last.warmup = now - startedAt < WARMUP_MS;
+      }
+      onReading(last);
     } else {
       onReading(null);
     }
