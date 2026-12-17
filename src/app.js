@@ -6,9 +6,11 @@ import { nearestNote, cents, A4_DEFAULT } from './music.js?v=9';
 const $ = (id) => document.getElementById(id);
 const GRANTED_KEY = 'tuner.micGranted';
 
-// Reading gates for the harmonic detector. PROVISIONAL: set from one iPhone
-// recording (string: confidence 0.75–0.83, score 5–8; room noise: confidence
-// mostly < 0.45, score < 5). To be calibrated on more recordings.
+// Reading gates for the harmonic detector, checked on two iPhone recordings of
+// an unplugged electric guitar (10 plucks of the A string): at the attack the
+// string reads confidence 0.80–0.94 with score 6–12; room noise reaches
+// confidence 0.80 but score ≤ 3.6, and the octave-up reading at the end of a
+// pluck score ≤ 4.1. Every pluck was shown, always as A2, nothing else.
 const CONFIDENT = 0.7; // to start showing a note…
 const MIN_SCORE = 5; // …with harmonics this far above the noise
 const KEEP = 0.55; // to keep showing it while the string rings down (same note, within 35 cents of where it started)
