@@ -90,12 +90,118 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .btn-glass-strong:disabled { opacity: 0.6; }
 .perm-foot { font-size: 13px; color: rgba(255,255,255,0.7); text-align: center; }
 
-/* ---------- Tuner (temporary reading view for Etapa 2) ---------- */
-.tuner { align-items: center; padding-top: calc(var(--safe-top) + 120px); }
-.note-wrap { display: flex; align-items: flex-start; height: 160px; }
-.note { font-size: 136px; font-weight: 200; line-height: 1; }
-.octave { font-size: 30px; font-weight: 300; margin: 8px 0 0 6px; }
-.play-a-string { font-size: 36px; font-weight: 200; line-height: 160px; }
-.freq { margin-top: 8px; font-size: 15px; font-weight: 400; font-variant-numeric: tabular-nums; }
-.status { margin-top: 4px; font-size: 13px; opacity: 0.6; font-variant-numeric: tabular-nums; }
-.cents-readout { margin-top: 40px; font-size: 32px; font-weight: 300; font-variant-numeric: tabular-nums; }
+/* ---------- Tuner (01–03, 06–09) ---------- */
+/* The screen is drawn on a 390 × 844 stage (SPEC 4.1), scaled to fit by app.js. */
+.tuner { --accent: #FF6A3D; --accent-rgb: 255,106,61; }
+.stage {
+  position: absolute;
+  left: 0; top: 0;
+  width: 390px; height: 844px;
+  transform-origin: 0 0;
+}
+.glass {
+  background: rgba(255,255,255,0.08);
+  border: 1px solid rgba(255,255,255,0.24);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.28), 0 10px 30px rgba(0,0,0,0.18);
+  backdrop-filter: blur(24px) saturate(180%);
+  -webkit-backdrop-filter: blur(24px) saturate(180%);
+}
+.topbar {
+  position: absolute; left: 20px; right: 20px; top: 56px;
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+}
+.pill {
+  display: flex; align-items: center; gap: 10px;
+  height: 48px; padding: 0 14px 0 16px; border-radius: 24px;
+  color: #FFFFFF;
+}
+.pill-name { font-size: 16px; font-weight: 500; }
+.pill-notes { font-size: 13px; font-weight: 400; letter-spacing: 0.08em; opacity: 0.85; }
+.pill.mode { gap: 6px; padding: 0 14px; font-size: 14px; font-weight: 500; }
+
+.reading {
+  position: absolute; left: 0; right: 0; top: 132px;
+  display: flex; flex-direction: column; align-items: center;
+  text-shadow: 0 2px 24px rgba(0,0,0,0.25);
+}
+#reading-note { display: flex; flex-direction: column; align-items: center; }
+.note-row { display: flex; align-items: flex-start; }
+.note { font-size: 136px; font-weight: 200; line-height: 1; letter-spacing: -4px; }
+.octave { font-size: 30px; font-weight: 300; margin: 16px 0 0 4px; opacity: 0.85; }
+.freq { font-size: 15px; font-weight: 400; opacity: 0.85; font-variant-numeric: tabular-nums; }
+.status { margin-top: 4px; font-size: 12px; font-weight: 400; opacity: 0.6; }
+.play-a-string { margin-top: 56px; font-size: 36px; font-weight: 200; }
+
+.meter { position: absolute; left: 20px; top: 318px; width: 350px; height: 150px; }
+.meter svg { position: absolute; left: 0; top: 0; overflow: visible; font-family: var(--font); }
+.meter text { font-variant-numeric: tabular-nums; }
+.meter-ends {
+  position: absolute; left: 0; right: 0; top: 128px;
+  display: flex; justify-content: space-between;
+  font-size: 13px; font-weight: 400; opacity: 0.8;
+}
+
+.card {
+  position: absolute; left: 16px; right: 16px; top: 520px;
+  padding: 18px 18px 20px; border-radius: 32px;
+  text-shadow: 0 1px 14px rgba(0,0,0,0.3);
+  display: flex; flex-direction: column; gap: 10px;
+}
+.card-top { display: flex; align-items: center; justify-content: space-between; min-height: 44px; }
+.chips { display: flex; gap: 6px; }
+.chip {
+  display: flex; align-items: center; gap: 5px;
+  height: 30px; padding: 0 12px; border-radius: 15px;
+  background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.26);
+  font-size: 13px; font-weight: 500; white-space: nowrap;
+}
+.listen {
+  width: 44px; height: 44px; border-radius: 22px; padding: 0;
+  border: 1px solid rgba(255,255,255,0.26); background: rgba(255,255,255,0.1);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.25);
+  display: flex; align-items: center; justify-content: center;
+}
+.listen.playing { background: rgba(var(--accent-rgb),0.32); border-color: rgba(var(--accent-rgb),0.9); }
+.verdict { font-size: 32px; font-weight: 300; line-height: 1.1; }
+.detail { font-size: 14px; font-weight: 400; opacity: 0.85; }
+.string-row { display: flex; justify-content: space-between; margin-top: 2px; }
+.string {
+  --size: 46px;
+  width: var(--size); height: var(--size); border-radius: 50%; padding: 0;
+  border: 1px solid rgba(255,255,255,0.22);
+  background: rgba(255,255,255,0.07);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.2);
+  font-size: 16px; font-weight: 400;
+  display: flex; align-items: center; justify-content: center; gap: 1px;
+}
+.string.many { --size: 40px; }
+.string.done { background: rgba(62,224,122,0.16); border-color: rgba(124,255,176,0.55); }
+.string.current {
+  background: rgba(var(--accent-rgb),0.32);
+  border-color: rgba(var(--accent-rgb),0.9);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.5), 0 0 20px rgba(var(--accent-rgb),0.45);
+  font-weight: 600;
+}
+.string.current.ring {
+  background:
+    radial-gradient(closest-side, rgba(20,60,35,0.55) 82%, transparent 84%),
+    conic-gradient(#FFFFFF 0 calc(var(--p, 0) * 100%), rgba(255,255,255,0.18) 0 100%);
+  border-color: transparent;
+}
+.string .tick { display: none; width: 10px; height: 10px; }
+.string.done .tick { display: block; animation: tick-in 200ms ease-out; }
+@keyframes tick-in { from { transform: scale(0.8); } to { transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) { .string.done .tick { animation: none; } }
+
+.nav {
+  position: absolute; left: 50%; bottom: 24px; transform: translateX(-50%);
+  display: flex; gap: 2px; padding: 5px; border-radius: 30px;
+}
+.tab {
+  display: flex; align-items: center; height: 46px; padding: 0 20px; border-radius: 23px;
+  color: #FFFFFF; text-decoration: none; font-size: 15px; font-weight: 500; white-space: nowrap;
+}
+.tab.active {
+  background: rgba(var(--accent-rgb),0.3);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.45), inset 0 0 0 1px rgba(var(--accent-rgb),0.7);
+}

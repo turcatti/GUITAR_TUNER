@@ -1,8 +1,8 @@
 // Microphone capture and the detection loop.
-import { createInputStream } from './pitch.js?v=9';
-import { createHarmonicDetector } from './harmonic.js?v=9';
+import { createInputStream } from './pitch.js?v=10';
+import { createHarmonicDetector } from './harmonic.js?v=10';
 
-const WORKLET_URL = new URL('./capture-worklet.js', import.meta.url).pathname + '?v=9';
+const WORKLET_URL = new URL('./capture-worklet.js', import.meta.url).pathname + '?v=10';
 
 export const WINDOW = 8192; // ~170 ms at 48 kHz
 const DETECT_EVERY_MS = 33; // ~30 readings per second is plenty for the display
@@ -120,6 +120,30 @@ export function startLoop(onReading) {
     rafId = requestAnimationFrame(tick);
   };
   rafId = requestAnimationFrame(tick);
+}
+
+/**
+ * Play a soft sine at `freq` for `seconds` (the speaker button, SPEC 5.4).
+ * Returns the time (performance.now()) when the sound ends.
+ */
+let refOsc = null;
+export function playReference(freq, seconds = 2) {
+  primeAudio();
+  try { refOsc && refOsc.stop(); } catch {}
+  const t0 = ctx.currentTime;
+  const osc = ctx.createOscillator();
+  const gain = ctx.createGain();
+  osc.type = 'sine';
+  osc.frequency.value = freq;
+  gain.gain.setValueAtTime(0, t0);
+  gain.gain.linearRampToValueAtTime(0.35, t0 + 0.03);
+  gain.gain.setValueAtTime(0.35, t0 + seconds - 0.4);
+  gain.gain.linearRampToValueAtTime(0, t0 + seconds);
+  osc.connect(gain).connect(ctx.destination);
+  osc.start(t0);
+  osc.stop(t0 + seconds + 0.05);
+  refOsc = osc;
+  return performance.now() + seconds * 1000;
 }
 
 /** Current microphone permission, when the browser can tell: 'granted' | 'denied' | 'prompt' | 'unknown'. */

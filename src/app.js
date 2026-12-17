@@ -1,7 +1,9 @@
 // Bump ?v= on every deploy until the service worker (Etapa 6) handles caching: index.html, src/app.js, src/audio.js.
-export const VERSION = 9;
-import { primeAudio, openMic, startLoop, micPermission, debugInfo, recordRaw } from './audio.js?v=9';
-import { nearestNote, cents, A4_DEFAULT } from './music.js?v=9';
+export const VERSION = 10;
+import { primeAudio, openMic, startLoop, micPermission, debugInfo, recordRaw, playReference } from './audio.js?v=10';
+import { nearestNote, cents, A4_DEFAULT, parseNote, midiToFreq } from './music.js?v=10';
+import { createStringTuner } from './strings.js?v=10';
+import { createTunerView } from './tuner-view.js?v=10';
 
 const $ = (id) => document.getElementById(id);
 const GRANTED_KEY = 'tuner.micGranted';
@@ -15,10 +17,23 @@ const CONFIDENT = 0.7; // to start showing a note…
 const MIN_SCORE = 5; // …with harmonics this far above the noise
 const KEEP = 0.55; // to keep showing it while the string rings down (same note, within 35 cents of where it started)
 const MIN_DB = -75; // only true silence; confidence does the real gating
+const PRECISE = 0.8; // only readings this sure move the ruler; weaker ones (the end of a pluck wanders ±15 cents) hold it
 const GOOD_CONF = 0.9; // with a score ≥ 2 × MIN_SCORE: "Good signal", else "Fair signal"
 const HOLD_MS = 300; // keep the last reading this long before showing "Play a string"
 
 let a4 = A4_DEFAULT;
+const NOTES = ['E2', 'A2', 'D3', 'G3', 'B3', 'E4']; // Standard (tunings come in Etapa 5)
+const tuner = createStringTuner({ notes: NOTES, a4 });
+let refUntil = 0; // reference tone playing until this time (performance.now())
+const REF_TAIL_MS = 300; // ignore the mic a little longer while the room echo dies down
+const view = createTunerView({
+  notes: NOTES,
+  onListen() {
+    if (!lastView) return;
+    refUntil = playReference(midiToFreq(parseNote(NOTES[lastView.cur]), a4), 2);
+  },
+});
+let lastView = null;
 
 // ---------- screens ----------
 function show(id) {
@@ -44,6 +59,9 @@ function showPermission(blocked) {
 
 function showTuner() {
   show('tuner');
+  fitStage();
+  lastView = tuner.update(null, performance.now());
+  view.render(lastView, { a4, quality, playing: false });
   startLoop(onReading);
 }
 
@@ -83,46 +101,54 @@ async function boot() {
   showPermission(false);
 }
 
-// ---------- reading view ----------
+// ---------- main screen ----------
 let lastGood = 0;
 let heldFreq = 0; // frequency when the current note started showing
 let heldMidi = -1;
+let heldInput = null;
+let quality = 'Fair signal';
 
-function fmtCents(c) {
-  const r = Math.round(c);
-  if (r === 0) return '0';
-  return (r > 0 ? '+' : '−') + Math.abs(r);
+/** Fit the 390 × 844 design stage to the window (SPEC 4.1). */
+function fitStage() {
+  const w = window.innerWidth, h = window.innerHeight;
+  const s = Math.min(w / 390, h / 844);
+  const stage = $('stage');
+  stage.style.transform = `translate(${(w - 390 * s) / 2}px, ${(h - 844 * s) / 2}px) scale(${s})`;
 }
+window.addEventListener('resize', fitStage);
+fitStage();
 
 function onReading(reading) {
   if (DEBUG) updateDebug(reading);
-  const { freq = 0, confidence = 0, db = -Infinity, score = 0, warmup = false } = reading || {};
   const now = performance.now();
+  const playing = now < refUntil;
+  if (now < refUntil + REF_TAIL_MS) {
+    // The mic hears the reference tone: keep the screen as it is.
+    heldFreq = 0; heldMidi = -1; heldInput = null; lastGood = 0;
+    if (lastView) view.render(lastView, { a4, quality, playing });
+    return;
+  }
+  const { freq = 0, confidence = 0, db = -Infinity, score = 0, warmup = false } = reading || {};
   const audible = freq > 0 && db > MIN_DB && !warmup;
   const enter = audible && confidence >= CONFIDENT && score >= MIN_SCORE;
   const keep = audible && heldFreq > 0 && now - lastGood <= HOLD_MS && confidence >= KEEP &&
     Math.abs(cents(freq, heldFreq)) < 35 && nearestNote(freq, a4).midi === heldMidi;
+  let input;
   if (enter || keep) {
     lastGood = now;
-    if (enter && !keep) { heldFreq = freq; heldMidi = nearestNote(freq, a4).midi; }
-    const n = nearestNote(freq, a4);
-    $('note').textContent = n.name;
-    $('octave').textContent = n.octave;
-    $('note').hidden = $('octave').hidden = false;
-    $('idle').hidden = true;
-    $('freq').textContent = `${freq.toFixed(1)} Hz`;
-    const quality = confidence >= GOOD_CONF && score >= 2 * MIN_SCORE ? 'Good signal' : 'Fair signal';
-    $('status').textContent = `${quality} · A4 ${a4} Hz`;
-    $('cents').textContent = fmtCents(n.cents);
-  } else if (now - lastGood > HOLD_MS) {
-    heldFreq = 0;
-    heldMidi = -1;
-    $('note').hidden = $('octave').hidden = true;
-    $('idle').hidden = false;
-    $('freq').innerHTML = '&nbsp;';
-    $('status').textContent = 'No signal';
-    $('cents').innerHTML = '&nbsp;';
+    const fresh = enter && !keep;
+    if (fresh) { heldFreq = freq; heldMidi = nearestNote(freq, a4).midi; }
+    quality = confidence >= GOOD_CONF && score >= 2 * MIN_SCORE ? 'Good signal' : 'Fair signal';
+    if (fresh || confidence >= PRECISE || !heldInput) input = heldInput = { freq, fresh };
+    else input = { freq: heldInput.freq, fresh: false };
+  } else if (heldInput && now - lastGood <= HOLD_MS) {
+    input = { freq: heldInput.freq, fresh: false }; // brief dropout: hold the last reading
+  } else {
+    heldFreq = 0; heldMidi = -1; heldInput = null;
+    input = null;
   }
+  lastView = tuner.update(input, now);
+  view.render(lastView, { a4, quality, playing: false });
 }
 
 // ---------- ?debug panel (diagnostics for testing on a phone) ----------
