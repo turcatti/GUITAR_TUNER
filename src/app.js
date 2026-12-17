@@ -1,7 +1,7 @@
 // Bump ?v= on every deploy until the service worker (Etapa 6) handles caching: index.html, src/app.js, src/audio.js.
-export const VERSION = 5;
-import { primeAudio, openMic, startLoop, micPermission, debugInfo } from './audio.js?v=5';
-import { nearestNote, A4_DEFAULT } from './music.js?v=5';
+export const VERSION = 6;
+import { primeAudio, openMic, startLoop, micPermission, debugInfo } from './audio.js?v=6';
+import { nearestNote, A4_DEFAULT } from './music.js?v=6';
 
 const $ = (id) => document.getElementById(id);
 const GRANTED_KEY = 'tuner.micGranted';
@@ -115,8 +115,8 @@ function onReading(reading) {
 // ---------- ?debug panel (diagnostics for testing on a phone) ----------
 const DEBUG = new URLSearchParams(location.search).has('debug');
 let debugEl = null;
-let peakDb = -Infinity;
 let lastDebug = 0;
+let history = []; // [time, db, confidence, freq] for the last 5 s
 
 function updateDebug(r) {
   if (!debugEl) {
@@ -124,15 +124,29 @@ function updateDebug(r) {
     debugEl.style.cssText = 'position:fixed;left:8px;right:8px;bottom:calc(env(safe-area-inset-bottom) + 8px);margin:0;padding:8px;font:11px/1.35 ui-monospace,Menlo,monospace;color:#9f9;background:rgba(0,0,0,.7);border-radius:8px;white-space:pre-wrap;z-index:99;pointer-events:none';
     document.body.appendChild(debugEl);
   }
-  if (r) peakDb = Math.max(peakDb * 0.995 + (r.db) * 0.005, r.db);
   const now = performance.now();
+  if (r) history.push([now, r.db, r.confidence, r.freq]);
+  while (history.length && now - history[0][0] > 5000) history.shift();
   if (now - lastDebug < 200) return;
   lastDebug = now;
   const d = debugInfo();
+  let loud = null, sure = null;
+  for (const h of history) {
+    if (!loud || h[1] > loud[1]) loud = h;
+    if (!sure || h[2] > sure[2]) sure = h;
+  }
+  const fmt = (h) => {
+    if (!h) return '–';
+    const n = h[3] > 0 ? nearestNote(h[3], a4) : null;
+    return `${h[1].toFixed(1)} dBFS  conf ${h[2].toFixed(3)}  ${h[3].toFixed(2)} Hz${n ? ' ' + n.full : ''}`;
+  };
   debugEl.textContent = [
     `v${VERSION}  ctx: ${d.ctx}  sr: ${d.sampleRate}  track: ${d.track}`,
     `mic: ${['sampleRate','channelCount','echoCancellation','noiseSuppression','autoGainControl'].map((k) => `${k}=${d.settings[k]}`).join(' ')}`,
-    r ? `level: ${r.db.toFixed(1)} dBFS  peak: ${peakDb.toFixed(1)}  conf: ${r.confidence.toFixed(3)}  freq: ${r.freq.toFixed(2)}` : 'no audio frames',
+    r ? `now:     ${fmt([0, r.db, r.confidence, r.freq])}` : 'now: no audio frames',
+    `loudest 5s: ${fmt(loud)}`,
+    `surest 5s:  ${fmt(sure)}`,
+    `gates: conf >= ${CONFIDENT}, level > ${MIN_DB} dBFS`,
   ].join('\n');
 }
 
