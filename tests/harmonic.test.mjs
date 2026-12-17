@@ -110,3 +110,33 @@ test('harmonic: rumble and noise alone stay low', () => {
     assert.ok(res.confidence < 0.6, `confidence ${res.confidence.toFixed(3)} at ${res.freq.toFixed(1)} Hz`);
   }
 });
+
+// A string plucked a fifth of the way along has almost no 5th and 10th
+// harmonics; the 3rd, 6th, 9th… must not be taken for a note of their own.
+for (const sr of RATES) {
+  test(`harmonic ${sr} · E4 without its 5th harmonic is still E4`, () => {
+    const f = midiToFreq(parseNote('E4'));
+    const partials = [0.35, 0.54, 0.37, 0.29, 0.02, 0.2, 0.17, 0.15, 0.14, 0.01, 0.12, 0.11];
+    for (const seed of [1, 2, 3]) {
+      const res = read(sr, toneGen(f, partials, { seed, noise: 0.01 }));
+      assert.equal(nearestNote(res.freq || 1).full, 'E4', `seed ${seed}: got ${res.freq.toFixed(1)} Hz`);
+      assert.ok(Math.abs(cents(res.freq, f)) <= 1.5, `seed ${seed}: error ${cents(res.freq, f).toFixed(2)}`);
+    }
+  });
+}
+
+// Rumble right at A2/2 (55 Hz) must not turn a weak A2 into A1.
+test('harmonic · A2 over a 55 Hz rumble is not read as A1', () => {
+  const sr = 48000;
+  const f = midiToFreq(parseNote('A2'));
+  for (const seed of [1, 2, 3, 4]) {
+    const r = rng(seed + 10);
+    const w = (2 * Math.PI * 55) / sr, q = 8, alpha = Math.sin(w) / (2 * q), a0 = 1 + alpha;
+    const b0 = alpha / a0, a1 = (-2 * Math.cos(w)) / a0, a2 = (1 - alpha) / a0;
+    let x1 = 0, x2 = 0, y1 = 0, y2 = 0;
+    const hum = () => { const x = gauss(r); const y = b0 * x - b0 * x2 - a1 * y1 - a2 * y2; x2 = x1; x1 = x; y2 = y1; y1 = y; return y; };
+    const tone = toneGen(f, [0.3, 1, 0.8, 0.6, 0.4, 0.3, 0.2, 0.15], { seed, noise: 0.004 });
+    const res = read(sr, (t) => 0.08 * tone(t) + 0.03 * hum());
+    if (res.confidence >= 0.7) assert.equal(nearestNote(res.freq).full, 'A2', `seed ${seed}: got ${res.freq.toFixed(1)} Hz at confidence ${res.confidence.toFixed(2)}`);
+  }
+});

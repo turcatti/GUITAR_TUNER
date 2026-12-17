@@ -1,7 +1,7 @@
 // Draws the main screen (SPEC 5.1–5.7) from the view state of strings.js.
 
-import { texts } from './strings.js?v=10';
-import { splitNote, clamp } from './music.js?v=10';
+import { texts } from './strings.js?v=11';
+import { splitNote, clamp } from './music.js?v=11';
 
 const $ = (id) => document.getElementById(id);
 const NS = 'http://www.w3.org/2000/svg';

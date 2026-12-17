@@ -1,25 +1,13 @@
 // Bump ?v= on every deploy until the service worker (Etapa 6) handles caching: index.html, src/app.js, src/audio.js.
-export const VERSION = 10;
-import { primeAudio, openMic, startLoop, micPermission, debugInfo, recordRaw, playReference } from './audio.js?v=10';
-import { nearestNote, cents, A4_DEFAULT, parseNote, midiToFreq } from './music.js?v=10';
-import { createStringTuner } from './strings.js?v=10';
-import { createTunerView } from './tuner-view.js?v=10';
+export const VERSION = 11;
+import { primeAudio, openMic, startLoop, micPermission, debugInfo, recordRaw, playReference } from './audio.js?v=11';
+import { nearestNote, A4_DEFAULT, parseNote, midiToFreq } from './music.js?v=11';
+import { createStringTuner } from './strings.js?v=11';
+import { createTunerView } from './tuner-view.js?v=11';
+import { createReadingGate, CONFIDENT, MIN_SCORE, KEEP } from './gate.js?v=11';
 
 const $ = (id) => document.getElementById(id);
 const GRANTED_KEY = 'tuner.micGranted';
-
-// Reading gates for the harmonic detector, checked on two iPhone recordings of
-// an unplugged electric guitar (10 plucks of the A string): at the attack the
-// string reads confidence 0.80–0.94 with score 6–12; room noise reaches
-// confidence 0.80 but score ≤ 3.6, and the octave-up reading at the end of a
-// pluck score ≤ 4.1. Every pluck was shown, always as A2, nothing else.
-const CONFIDENT = 0.7; // to start showing a note…
-const MIN_SCORE = 5; // …with harmonics this far above the noise
-const KEEP = 0.55; // to keep showing it while the string rings down (same note, within 35 cents of where it started)
-const MIN_DB = -75; // only true silence; confidence does the real gating
-const PRECISE = 0.8; // only readings this sure move the ruler; weaker ones (the end of a pluck wanders ±15 cents) hold it
-const GOOD_CONF = 0.9; // with a score ≥ 2 × MIN_SCORE: "Good signal", else "Fair signal"
-const HOLD_MS = 300; // keep the last reading this long before showing "Play a string"
 
 let a4 = A4_DEFAULT;
 const NOTES = ['E2', 'A2', 'D3', 'G3', 'B3', 'E4']; // Standard (tunings come in Etapa 5)
@@ -102,10 +90,7 @@ async function boot() {
 }
 
 // ---------- main screen ----------
-let lastGood = 0;
-let heldFreq = 0; // frequency when the current note started showing
-let heldMidi = -1;
-let heldInput = null;
+const gate = createReadingGate({ a4 });
 let quality = 'Fair signal';
 
 /** Fit the 390 × 844 design stage to the window (SPEC 4.1). */
@@ -124,29 +109,13 @@ function onReading(reading) {
   const playing = now < refUntil;
   if (now < refUntil + REF_TAIL_MS) {
     // The mic hears the reference tone: keep the screen as it is.
-    heldFreq = 0; heldMidi = -1; heldInput = null; lastGood = 0;
+    gate.reset();
     if (lastView) view.render(lastView, { a4, quality, playing });
     return;
   }
-  const { freq = 0, confidence = 0, db = -Infinity, score = 0, warmup = false } = reading || {};
-  const audible = freq > 0 && db > MIN_DB && !warmup;
-  const enter = audible && confidence >= CONFIDENT && score >= MIN_SCORE;
-  const keep = audible && heldFreq > 0 && now - lastGood <= HOLD_MS && confidence >= KEEP &&
-    Math.abs(cents(freq, heldFreq)) < 35 && nearestNote(freq, a4).midi === heldMidi;
-  let input;
-  if (enter || keep) {
-    lastGood = now;
-    const fresh = enter && !keep;
-    if (fresh) { heldFreq = freq; heldMidi = nearestNote(freq, a4).midi; }
-    quality = confidence >= GOOD_CONF && score >= 2 * MIN_SCORE ? 'Good signal' : 'Fair signal';
-    if (fresh || confidence >= PRECISE || !heldInput) input = heldInput = { freq, fresh };
-    else input = { freq: heldInput.freq, fresh: false };
-  } else if (heldInput && now - lastGood <= HOLD_MS) {
-    input = { freq: heldInput.freq, fresh: false }; // brief dropout: hold the last reading
-  } else {
-    heldFreq = 0; heldMidi = -1; heldInput = null;
-    input = null;
-  }
+  const g = gate.step(reading, now);
+  quality = g.quality;
+  const input = g.input;
   lastView = tuner.update(input, now);
   view.render(lastView, { a4, quality, playing: false });
 }

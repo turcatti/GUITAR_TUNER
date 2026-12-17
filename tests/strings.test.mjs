@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createStringTuner, texts, CONFIRM_MS, ADVANCE_MS } from '../src/strings.js';
+import { createStringTuner, texts, CONFIRM_MS, ADVANCE_MS, ATTACK_MS } from '../src/strings.js';
 
 const STD = ['E2', 'A2', 'D3', 'G3', 'B3', 'E4'];
 const F = { E2: 82.4069, A2: 110, D3: 146.8324, G3: 195.9977, B3: 246.9417, E4: 329.6276 };
@@ -43,9 +43,9 @@ test('verdict texts follow SPEC section 6', () => {
   assert.deepEqual(s, { chip: 'No string', verdict: 'Listening…', detail: 'Play an open string near the mic' });
 });
 
-test('a note held in tune for 0.8 s confirms the string, then Auto advances', () => {
+test('after the attack, a note held in tune for 0.8 s confirms the string, then Auto advances', () => {
   const tu = createStringTuner({ notes: STD });
-  let [v, t] = play(tu, F.E2, 0, CONFIRM_MS - 100);
+  let [v, t] = play(tu, F.E2, 0, ATTACK_MS + CONFIRM_MS - 100);
   assert.equal(v.done[0], false);
   assert.ok(v.confirming && v.progress > 0.8);
   [v, t] = play(tu, F.E2, t, 200, () => 0, false);
@@ -65,7 +65,7 @@ test('a note held in tune for 0.8 s confirms the string, then Auto advances', ()
 
 test('leaving the ±3 band resets the ring', () => {
   const tu = createStringTuner({ notes: STD });
-  let [v, t] = play(tu, F.A2, 0, 500);
+  let [v, t] = play(tu, F.A2, 0, ATTACK_MS + 500);
   assert.ok(v.progress > 0.5);
   [v, t] = play(tu, F.A2, t, 600, () => 10, false);
   assert.equal(v.progress, 0);

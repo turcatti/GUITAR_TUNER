@@ -23,6 +23,13 @@ const GRID_CENTS = 6.25; // candidate spacing (1/16 semitone)
 const SNR_CLIP_DB = 30;
 const FLOOR_UP_PER_FRAME = 1.004; // how fast the steady floor may rise (~+0.017 dB/frame)
 const LOCAL_MEDIAN_HZ = 60; // half-width of the broadband floor estimate
+// Below this, room rumble (fans, AC, mains: 40–70 Hz) often stands 10+ dB above
+// the broadband floor and moves too much to be learned as steady noise. Spectral
+// evidence there is ignored both ways; low notes are found by their upper harmonics.
+const RUMBLE_HZ = 70;
+const FULL_MARGIN = 1; // use the whole spectrum only if it scores this much better (pure low tones: +2…3; rumble artefacts: ≤ +0.4)
+const SUB_EVIDENCE_DB = 4; // mean dB above noise of the in-between harmonics to accept fc/k
+const REFINE_TOP = 6; // refinement band: 0.75·f … 6·f (narrower spreads more, wider adds inharmonicity bias)
 
 export function createHarmonicDetector({ sampleRate, windowSize = 8192, minFreq = 30, maxFreq = 1200 } = {}) {
   const N = windowSize;
@@ -104,25 +111,16 @@ export function createHarmonicDetector({ sampleRate, windowSize = 8192, minFreq 
       snr[k] = s > 0 ? (s > SNR_CLIP_DB ? SNR_CLIP_DB : s) : 0;
     }
 
-    // harmonic score per candidate
-    let best = -1, bestScore = 0;
-    for (let c = 0; c < cands.length; c++) {
-      const f = cands[c];
-      let sc = 0, wsum = 0;
-      for (let h = 1; h <= HARMONICS; h++) {
-        const fh = h * f;
-        if (fh > MAX_HARMONIC_HZ || fh > sampleRate / 2 - binHz) break;
-        const w = 1 / Math.sqrt(h);
-        sc += w * (peakNear(fh) - at(snr, fh - f / 2));
-        wsum += w;
-      }
-      scores[c] = wsum ? sc / wsum : 0;
-      if (scores[c] > bestScore) { bestScore = scores[c]; best = c; }
-    }
+    // harmonic score per candidate; if nothing stands out above the rumble
+    // zone (a pure low tone), score again with the whole spectrum
+    let { best, bestScore } = scoreAll(RUMBLE_HZ);
+    const all = scoreAll(0);
+    if (all.bestScore > bestScore + FULL_MARGIN) ({ best, bestScore } = all);
+    else floorHz = RUMBLE_HZ;
 
     let result = { freq: 0, confidence: 0, score: bestScore, rms };
     if (best >= 0 && bestScore > 0) {
-      const refined = refine(cands[best]);
+      const refined = refine(subharmonic(cands[best]));
       if (refined) result = { freq: refined.freq, confidence: refined.nsdf, score: bestScore, rms };
     }
 
@@ -136,6 +134,53 @@ export function createHarmonicDetector({ sampleRate, windowSize = 8192, minFreq 
     return result;
   }
 
+  // The best candidate can be a multiple of the real fundamental when some
+  // harmonics are missing (e.g. the 5th and 10th, when the string is plucked a
+  // fifth of the way along it: the 3rd, 6th, 9th… then look like a note of
+  // their own). If the harmonics of fc/k that fc does not explain are clearly
+  // there too, fc/k is the note.
+  function subharmonic(fc) {
+    let bestF = fc, bestEv = SUB_EVIDENCE_DB;
+    for (let k = 2; k <= 5; k++) {
+      const g = fc / k;
+      if (g < minFreq) break;
+      let ev = 0, wsum = 0, n = 0;
+      for (let h = 1; h * g <= MAX_HARMONIC_HZ && h <= HARMONICS * k; h++) {
+        if (h % k === 0 || h * g < floorHz) continue;
+        const w = 1 / Math.sqrt(h);
+        ev += w * (peakNear(h * g) - between(h * g - g / 2));
+        wsum += w;
+        n++;
+      }
+      if (n >= 2 && wsum && ev / wsum > bestEv) { bestEv = ev / wsum; bestF = g; }
+    }
+    return bestF;
+  }
+
+  let floorHz = RUMBLE_HZ; // spectral evidence below this is ignored
+  // SNR halfway between two harmonics; ignored in the rumble zone
+  const between = (hz) => (hz < floorHz ? 0 : at(snr, hz));
+
+  function scoreAll(minHz) {
+    floorHz = minHz;
+    let best = -1, bestScore = 0;
+    for (let c = 0; c < cands.length; c++) {
+      const f = cands[c];
+      let sc = 0, wsum = 0;
+      for (let h = 1; h <= HARMONICS; h++) {
+        const fh = h * f;
+        if (fh > MAX_HARMONIC_HZ || fh > sampleRate / 2 - binHz) break;
+        if (fh < floorHz) continue;
+        const w = 1 / Math.sqrt(h);
+        sc += w * (peakNear(fh) - between(fh - f / 2));
+        wsum += w;
+      }
+      scores[c] = wsum ? sc / wsum : 0;
+      if (scores[c] > bestScore) { bestScore = scores[c]; best = c; }
+    }
+    return { best, bestScore };
+  }
+
   // the harmonic may sit slightly off h·f (grid spacing, inharmonicity): take the max within ±½ grid step
   function peakNear(hz) {
     const d = hz * (2 ** (GRID_CENTS / 2400) - 1);
@@ -145,7 +190,7 @@ export function createHarmonicDetector({ sampleRate, windowSize = 8192, minFreq 
   // ---------- time-domain refinement on a band around the candidate ----------
   const y = new Float64Array(inputSize);
   function refine(fc) {
-    bandpass(x, y, 0.75 * fc, Math.min(6 * fc, 0.4 * sampleRate), sampleRate);
+    bandpass(x, y, 0.75 * fc, Math.min(REFINE_TOP * fc, 0.4 * sampleRate), sampleRate);
     const skip = PRE; // filters have settled by the start of the window
     const T0 = sampleRate / fc;
     const reach = Math.ceil(T0 * 0.15); // the candidate can be off by a few % (few harmonics → broad peak)
