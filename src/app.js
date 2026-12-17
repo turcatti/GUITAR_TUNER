@@ -1,5 +1,7 @@
-import { primeAudio, openMic, startLoop, micPermission, debugInfo } from './audio.js';
-import { nearestNote, A4_DEFAULT } from './music.js';
+// Bump ?v= on every deploy until the service worker (Etapa 6) handles caching: index.html, src/app.js, src/audio.js.
+export const VERSION = 5;
+import { primeAudio, openMic, startLoop, micPermission, debugInfo } from './audio.js?v=5';
+import { nearestNote, A4_DEFAULT } from './music.js?v=5';
 
 const $ = (id) => document.getElementById(id);
 const GRANTED_KEY = 'tuner.micGranted';
@@ -128,7 +130,7 @@ function updateDebug(r) {
   lastDebug = now;
   const d = debugInfo();
   debugEl.textContent = [
-    `ctx: ${d.ctx}  sr: ${d.sampleRate}  track: ${d.track}`,
+    `v${VERSION}  ctx: ${d.ctx}  sr: ${d.sampleRate}  track: ${d.track}`,
     `mic: ${['sampleRate','channelCount','echoCancellation','noiseSuppression','autoGainControl'].map((k) => `${k}=${d.settings[k]}`).join(' ')}`,
     r ? `level: ${r.db.toFixed(1)} dBFS  peak: ${peakDb.toFixed(1)}  conf: ${r.confidence.toFixed(3)}  freq: ${r.freq.toFixed(2)}` : 'no audio frames',
   ].join('\n');

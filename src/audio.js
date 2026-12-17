@@ -1,5 +1,5 @@
 // Microphone capture and the detection loop.
-import { createDetector } from './pitch.js';
+import { createDetector } from './pitch.js?v=5';
 
 export const WINDOW = 4096;
 
