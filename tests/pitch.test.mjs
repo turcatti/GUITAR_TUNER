@@ -2,7 +2,7 @@
 // Rodar: node --test tests/
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createDetector } from '../src/pitch.js';
+import { createDetector, createInputStream } from '../src/pitch.js';
 import { parseNote, midiToFreq, nearestNote, cents, midiToName } from '../src/music.js';
 
 const RATES = [48000, 44100];
@@ -145,4 +145,100 @@ test('plucked strings: every confident reading names the right note (no octave e
     }
   }
   assert.ok(confident > 1000, `only ${confident} confident readings`);
+});
+
+// ---------- Weak signal through the band-pass input stream ----------
+// Mirrors the first iPhone test: an unplugged electric guitar ~7 dB above the
+// microphone's broadband noise. The app shows a note only at confidence ≥ 0.92.
+const SHOW = 0.92;
+
+function gauss(r) {
+  return Math.sqrt(-2 * Math.log(r() + 1e-12)) * Math.cos(2 * Math.PI * r());
+}
+
+function throughStream(x, sr) {
+  const st = createInputStream({ sampleRate: sr, windowSize: N });
+  for (let i = 0; i < x.length; i += 512) st.push(x.subarray(i, i + 512));
+  return st.window();
+}
+
+function noisyPluck(f, sr, { snr, fund = 1, B = 0, seed = 1, start = 0.05 }) {
+  const lead = N;
+  const clean = new Float32Array(N + lead);
+  const r = rng(seed + 500);
+  const K = 14;
+  const amps = Array.from({ length: K }, (_, k) => (k === 0 ? fund : 1 / (k + 1)) * (0.7 + 0.6 * r()));
+  const ph = amps.map(() => r() * 2 * Math.PI);
+  let power = 0;
+  for (let i = 0; i < clean.length; i++) {
+    const t = start + i / sr;
+    let v = 0;
+    for (let k = 1; k <= K; k++) {
+      const fk = k * f * Math.sqrt(1 + B * k * k);
+      if (fk < sr / 2) v += amps[k - 1] * Math.exp(-t * 0.6 * (1 + k * 0.3)) * Math.sin(2 * Math.PI * fk * t + ph[k - 1]);
+    }
+    clean[i] = 0.01 * v;
+    if (i >= lead) power += clean[i] * clean[i];
+  }
+  const sigma = Math.sqrt(power / N / 10 ** (snr / 10));
+  for (let i = 0; i < clean.length; i++) clean[i] += sigma * gauss(r);
+  return clean;
+}
+
+test('weak strings (7 dB and 3 dB above noise): read through the band-pass, never a wrong note', () => {
+  const notes = ['E1', 'A1', 'E2', 'A2', 'D3', 'G3', 'B3', 'E4', 'B0', 'F♯1'];
+  for (const sr of RATES) {
+    const det = createDetector({ sampleRate: sr, windowSize: N });
+    for (const snr of [7, 3]) {
+      let shown = 0, total = 0;
+      for (const n of notes) {
+        const f = midiToFreq(parseNote(n));
+        for (const fund of [1, 0.3]) {
+          for (const seed of [1, 2, 3]) {
+            total++;
+            const res = det.detect(throughStream(noisyPluck(f, sr, { snr, fund, seed }), sr));
+            if (res.confidence < SHOW) continue;
+            shown++;
+            const got = nearestNote(res.freq);
+            assert.equal(got.full, n, `${sr} ${n} snr=${snr}: got ${got.full} (conf ${res.confidence.toFixed(3)})`);
+            // single-frame error; the display smooths over ~120 ms (SPEC 8)
+            const limit = f >= 80 ? 2.5 : 6; // guitar strings vs low bass strings
+            assert.ok(Math.abs(cents(res.freq, f)) <= limit, `${n} snr=${snr}: ${cents(res.freq, f).toFixed(2)} cents`);
+          }
+        }
+      }
+      assert.ok(shown / total >= 0.9, `${sr} Hz, ${snr} dB: only ${shown}/${total} readings shown`);
+    }
+  }
+});
+
+test('noise alone through the band-pass never reaches the display threshold', () => {
+  for (const sr of RATES) {
+    const det = createDetector({ sampleRate: sr, windowSize: N });
+    for (const pink of [false, true]) {
+      for (let seed = 1; seed <= 10; seed++) {
+        const r = rng(seed + 900);
+        const x = new Float32Array(N * 2);
+        let b0 = 0, b1 = 0, b2 = 0;
+        for (let i = 0; i < x.length; i++) {
+          let w = gauss(r);
+          if (pink) {
+            b0 = 0.99765 * b0 + w * 0.099046; b1 = 0.963 * b1 + w * 0.2965164; b2 = 0.57 * b2 + w * 1.0526913;
+            w = (b0 + b1 + b2 + w * 0.1848) / 3.5;
+          }
+          x[i] = 0.003 * w;
+        }
+        const res = det.detect(throughStream(x, sr));
+        assert.ok(res.confidence < SHOW, `noise (pink=${pink}) confidence ${res.confidence.toFixed(3)}`);
+      }
+    }
+  }
+});
+
+test('input stream keeps the window in order across blocks', () => {
+  const st = createInputStream({ sampleRate: 48000, windowSize: 8, low: 1, high: 20000 });
+  assert.equal(st.ready, false);
+  for (let i = 0; i < 3; i++) st.push(new Float32Array(5).fill(1));
+  assert.equal(st.ready, true);
+  assert.equal(st.window().length, 8);
 });

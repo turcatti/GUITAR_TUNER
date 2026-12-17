@@ -5,6 +5,7 @@
 export const MIN_FREQ = 30;
 export const MAX_FREQ = 1200;
 const THRESHOLD = 0.12;
+const NEAR_BEST = 0.06; // when no dip passes THRESHOLD: first dip within this of the deepest
 const REFINE_CUTOFF = 5; // low-pass cutoff for refinement, × fundamental
 const SKIP_RADIANS = 16; // filter start-up skipped, in radians of the cutoff
 
@@ -123,10 +124,16 @@ export function createDetector({ sampleRate, windowSize = 4096, minFreq = MIN_FR
       }
     }
     if (tau < 0) {
-      // no clear dip: take the global minimum, reported with its (low) confidence
+      // No dip under the threshold (weak or noisy signal). The deepest dip is
+      // often a multiple of the period (an octave or a fifth too low), so take
+      // the FIRST local minimum that is almost as deep as the deepest one.
       let best = tauMin;
       for (let t = tauMin + 1; t < last; t++) if (dn[t] < dn[best]) best = t;
+      const limit = dn[best] + NEAR_BEST;
       tau = best;
+      for (let t = tauMin + 1; t < best; t++) {
+        if (dn[t] <= limit && dn[t] <= dn[t - 1] && dn[t] <= dn[t + 1]) { tau = t; break; }
+      }
     }
     if (tau <= tauMin || tau >= last - 1) return { freq: 0, confidence: 0, rms };
 
@@ -203,4 +210,67 @@ function lowpass(input, out, fc, sr) {
       out[i] = yi;
     }
   }
+}
+
+// ---------- Input stream: continuous band-pass + ring buffer ----------
+// Guitar and bass live between ~30 Hz and a few kHz. Everything above the
+// band (mic hiss, room noise) only lowers the detector's confidence, and
+// raising the volume does not help (signal and hiss grow together). Filtering
+// the whole stream, with state kept between blocks, removes that noise without
+// start-up transients inside the analysis window.
+
+export const BAND_LOW = 25; // Hz, 2nd-order high-pass (rumble, handling noise)
+export const BAND_HIGH = 1500; // Hz, 4th-order Butterworth low-pass (hiss)
+
+function biquadCoefs(type, fc, q, sr) {
+  const w = (2 * Math.PI * fc) / sr;
+  const alpha = Math.sin(w) / (2 * q);
+  const cw = Math.cos(w);
+  const a0 = 1 + alpha;
+  const lp = type === 'lowpass';
+  const b0 = (lp ? (1 - cw) / 2 : (1 + cw) / 2) / a0;
+  const b1 = (lp ? 1 - cw : -(1 + cw)) / a0;
+  return { b0, b1, b2: b0, a1: (-2 * cw) / a0, a2: (1 - alpha) / a0, x1: 0, x2: 0, y1: 0, y2: 0 };
+}
+
+export function createInputStream({ sampleRate, windowSize = 4096, low = BAND_LOW, high = BAND_HIGH } = {}) {
+  const stages = [
+    biquadCoefs('highpass', low, Math.SQRT1_2, sampleRate),
+    biquadCoefs('lowpass', high, 0.5411961, sampleRate),
+    biquadCoefs('lowpass', high, 1.306563, sampleRate),
+  ];
+  const ring = new Float32Array(windowSize);
+  const out = new Float32Array(windowSize);
+  let pos = 0;
+  let filled = 0;
+
+  function push(block) {
+    for (let i = 0; i < block.length; i++) {
+      let v = block[i];
+      for (const s of stages) {
+        const y = s.b0 * v + s.b1 * s.x1 + s.b2 * s.x2 - s.a1 * s.y1 - s.a2 * s.y2;
+        s.x2 = s.x1; s.x1 = v; s.y2 = s.y1; s.y1 = y;
+        v = y;
+      }
+      ring[pos] = v;
+      pos = (pos + 1) % windowSize;
+    }
+    filled = Math.min(windowSize, filled + block.length);
+  }
+
+  /** The latest windowSize filtered samples, oldest first (reuses one buffer). */
+  function window() {
+    out.set(ring.subarray(pos), 0);
+    out.set(ring.subarray(0, pos), windowSize - pos);
+    return out;
+  }
+
+  function reset() {
+    for (const s of stages) s.x1 = s.x2 = s.y1 = s.y2 = 0;
+    ring.fill(0);
+    pos = 0;
+    filled = 0;
+  }
+
+  return { push, window, reset, get ready() { return filled >= windowSize; } };
 }

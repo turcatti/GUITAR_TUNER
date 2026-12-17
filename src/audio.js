@@ -1,15 +1,17 @@
 // Microphone capture and the detection loop.
-import { createDetector } from './pitch.js?v=6';
+import { createDetector, createInputStream } from './pitch.js?v=7';
+
+const WORKLET_URL = new URL('./capture-worklet.js', import.meta.url).pathname + '?v=7';
 
 export const WINDOW = 4096;
 
 let ctx = null;
 let stream = null;
 let source = null;
-let analyser = null;
+let capture = null; // AudioWorkletNode, or ScriptProcessorNode as a fallback
 let sink = null;
 let detector = null;
-let buf = null;
+let input = null; // band-passed ring buffer
 let rafId = 0;
 
 function newContext() {
@@ -40,22 +42,28 @@ export function audioRunning() {
   return !!ctx && ctx.state === 'running' && !!liveTrack();
 }
 
-/** Connect stream → analyser → silent gain → destination. */
-function wire() {
+/** Connect mic → capture node → silent gain → destination. */
+async function wire() {
   try { source && source.disconnect(); } catch {}
+  try { capture && capture.disconnect(); } catch {}
   source = ctx.createMediaStreamSource(stream);
-  analyser = ctx.createAnalyser();
-  analyser.fftSize = WINDOW;
-  analyser.smoothingTimeConstant = 0;
+  input = createInputStream({ sampleRate: ctx.sampleRate, windowSize: WINDOW });
+  detector = createDetector({ sampleRate: ctx.sampleRate, windowSize: WINDOW });
+  if (ctx.audioWorklet) {
+    await ctx.audioWorklet.addModule(WORKLET_URL);
+    capture = new AudioWorkletNode(ctx, 'capture', { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [1] });
+    capture.port.onmessage = (e) => input.push(e.data);
+  } else {
+    capture = ctx.createScriptProcessor(1024, 1, 1);
+    capture.onaudioprocess = (e) => input.push(e.inputBuffer.getChannelData(0));
+  }
   // Safari only processes nodes that lead to the destination. A zero gain keeps
-  // the analyser running without playing the microphone back.
+  // capture running without playing the microphone back.
   sink = ctx.createGain();
   sink.gain.value = 0;
-  source.connect(analyser);
-  analyser.connect(sink);
+  source.connect(capture);
+  capture.connect(sink);
   sink.connect(ctx.destination);
-  detector = createDetector({ sampleRate: ctx.sampleRate, windowSize: WINDOW });
-  buf = new Float32Array(WINDOW);
 }
 
 async function tryResume() {
@@ -73,14 +81,14 @@ export async function openMic() {
     stream = await navigator.mediaDevices.getUserMedia({
       audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
     });
-    wire();
+    await wire();
   }
   if (!(await tryResume())) {
     // Starting the mic can leave the first context stuck on iPhone; a context
     // created while the mic is live is allowed to run.
     try { await ctx.close(); } catch {}
     newContext();
-    wire();
+    await wire();
     await tryResume();
   }
   return audioRunning();
@@ -90,9 +98,8 @@ export async function openMic() {
 export function startLoop(onReading) {
   cancelAnimationFrame(rafId);
   const tick = () => {
-    if (analyser && ctx && ctx.state === 'running') {
-      analyser.getFloatTimeDomainData(buf);
-      const r = detector.detect(buf);
+    if (input && input.ready && ctx && ctx.state === 'running') {
+      const r = detector.detect(input.window());
       r.db = 20 * Math.log10(r.rms || 1e-9);
       onReading(r);
     } else {

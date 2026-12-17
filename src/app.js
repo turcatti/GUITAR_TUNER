@@ -1,16 +1,18 @@
 // Bump ?v= on every deploy until the service worker (Etapa 6) handles caching: index.html, src/app.js, src/audio.js.
-export const VERSION = 6;
-import { primeAudio, openMic, startLoop, micPermission, debugInfo } from './audio.js?v=6';
-import { nearestNote, A4_DEFAULT } from './music.js?v=6';
+export const VERSION = 7;
+import { primeAudio, openMic, startLoop, micPermission, debugInfo } from './audio.js?v=7';
+import { nearestNote, cents, A4_DEFAULT } from './music.js?v=7';
 
 const $ = (id) => document.getElementById(id);
 const GRANTED_KEY = 'tuner.micGranted';
 
-// Reading gates (from the Etapa 1 measurements: no wrong notes at confidence ≥ 0.95)
-const CONFIDENT = 0.95;
-const MIN_DB = -50; // below this: no signal
-const GOOD_DB = -40; // at or above this (and very confident): good signal
-const GOOD_CONF = 0.97;
+// Reading gates, measured on band-passed input (tests/pitch.test.mjs):
+// no wrong notes at confidence ≥ 0.92, even with the string only ~3 dB above
+// broadband noise; noise alone stays below 0.55.
+const CONFIDENT = 0.92; // to start showing a note
+const KEEP = 0.75; // to keep showing it while the string rings down (same note, within 50 cents)
+const MIN_DB = -75; // only true silence; confidence does the real gating
+const GOOD_CONF = 0.97; // at or above this: "Good signal", else "Fair signal"
 const HOLD_MS = 300; // keep the last reading this long before showing "Play a string"
 
 let a4 = A4_DEFAULT;
@@ -80,6 +82,7 @@ async function boot() {
 
 // ---------- reading view ----------
 let lastGood = 0;
+let heldFreq = 0;
 
 function fmtCents(c) {
   const r = Math.round(c);
@@ -91,19 +94,24 @@ function onReading(reading) {
   if (DEBUG) updateDebug(reading);
   const { freq = 0, confidence = 0, db = -Infinity } = reading || {};
   const now = performance.now();
-  const ok = freq > 0 && confidence >= CONFIDENT && db > MIN_DB;
-  if (ok) {
+  const audible = freq > 0 && db > MIN_DB;
+  const enter = audible && confidence >= CONFIDENT;
+  const keep = audible && heldFreq > 0 && now - lastGood <= HOLD_MS &&
+    confidence >= KEEP && Math.abs(cents(freq, heldFreq)) < 50;
+  if (enter || keep) {
     lastGood = now;
+    heldFreq = freq;
     const n = nearestNote(freq, a4);
     $('note').textContent = n.name;
     $('octave').textContent = n.octave;
     $('note').hidden = $('octave').hidden = false;
     $('idle').hidden = true;
     $('freq').textContent = `${freq.toFixed(1)} Hz`;
-    const quality = db >= GOOD_DB && confidence >= GOOD_CONF ? 'Good signal' : 'Fair signal';
+    const quality = confidence >= GOOD_CONF ? 'Good signal' : 'Fair signal';
     $('status').textContent = `${quality} · A4 ${a4} Hz`;
     $('cents').textContent = fmtCents(n.cents);
   } else if (now - lastGood > HOLD_MS) {
+    heldFreq = 0;
     $('note').hidden = $('octave').hidden = true;
     $('idle').hidden = false;
     $('freq').innerHTML = '&nbsp;';
@@ -146,7 +154,7 @@ function updateDebug(r) {
     r ? `now:     ${fmt([0, r.db, r.confidence, r.freq])}` : 'now: no audio frames',
     `loudest 5s: ${fmt(loud)}`,
     `surest 5s:  ${fmt(sure)}`,
-    `gates: conf >= ${CONFIDENT}, level > ${MIN_DB} dBFS`,
+    `gates: enter conf >= ${CONFIDENT}, keep >= ${KEEP}, level > ${MIN_DB} dBFS`,
   ].join('\n');
 }
 
