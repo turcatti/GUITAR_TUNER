@@ -1,7 +1,7 @@
 // Microphone capture and the detection loop.
-import { createDetector, createInputStream } from './pitch.js?v=7';
+import { createDetector, createInputStream } from './pitch.js?v=8';
 
-const WORKLET_URL = new URL('./capture-worklet.js', import.meta.url).pathname + '?v=7';
+const WORKLET_URL = new URL('./capture-worklet.js', import.meta.url).pathname + '?v=8';
 
 export const WINDOW = 4096;
 
@@ -52,10 +52,10 @@ async function wire() {
   if (ctx.audioWorklet) {
     await ctx.audioWorklet.addModule(WORKLET_URL);
     capture = new AudioWorkletNode(ctx, 'capture', { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [1] });
-    capture.port.onmessage = (e) => input.push(e.data);
+    capture.port.onmessage = (e) => { record(e.data); input.push(e.data); };
   } else {
     capture = ctx.createScriptProcessor(1024, 1, 1);
-    capture.onaudioprocess = (e) => input.push(e.inputBuffer.getChannelData(0));
+    capture.onaudioprocess = (e) => { const d = e.inputBuffer.getChannelData(0); record(d); input.push(d); };
   }
   // Safari only processes nodes that lead to the destination. A zero gain keeps
   // capture running without playing the microphone back.
@@ -118,6 +118,30 @@ export async function micPermission() {
   } catch {
     return 'unknown';
   }
+}
+
+// ---------- raw recording (?debug only) ----------
+let rec = null; // { chunks, need, got, resolve }
+
+function record(block) {
+  if (!rec) return;
+  rec.chunks.push(new Float32Array(block));
+  rec.got += block.length;
+  if (rec.got >= rec.need) {
+    const out = new Float32Array(rec.got);
+    let o = 0;
+    for (const c of rec.chunks) { out.set(c, o); o += c.length; }
+    const done = rec.resolve;
+    rec = null;
+    done({ samples: out, sampleRate: ctx.sampleRate });
+  }
+}
+
+/** Record `seconds` of the raw microphone signal (before any filter). */
+export function recordRaw(seconds) {
+  return new Promise((resolve) => {
+    rec = { chunks: [], need: Math.round(seconds * ctx.sampleRate), got: 0, resolve };
+  });
 }
 
 /** State for the ?debug panel. */
