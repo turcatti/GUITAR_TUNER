@@ -5,55 +5,98 @@ export const WINDOW = 4096;
 
 let ctx = null;
 let stream = null;
+let source = null;
 let analyser = null;
+let sink = null;
 let detector = null;
 let buf = null;
 let rafId = 0;
+
+function newContext() {
+  ctx = new (window.AudioContext || window.webkitAudioContext)();
+  // iPhone can move the context to "suspended"/"interrupted" (e.g. when the mic
+  // starts or a call comes in). Try to bring it back whenever that happens.
+  ctx.onstatechange = () => {
+    if (ctx.state !== 'running' && document.visibilityState === 'visible') ctx.resume().catch(() => {});
+  };
+  return ctx;
+}
 
 /**
  * Create (or resume) the AudioContext. On iPhone this must run inside a tap
  * handler, before any `await`, so Safari lets the audio start.
  */
 export function primeAudio() {
-  if (!ctx) ctx = new (window.AudioContext || window.webkitAudioContext)();
+  if (!ctx || ctx.state === 'closed') newContext();
   if (ctx.state !== 'running') ctx.resume().catch(() => {});
   return ctx;
 }
 
+function liveTrack() {
+  return stream && stream.getAudioTracks().find((t) => t.readyState === 'live');
+}
+
 export function audioRunning() {
-  return !!ctx && ctx.state === 'running' && !!stream && stream.getAudioTracks().some((t) => t.readyState === 'live');
+  return !!ctx && ctx.state === 'running' && !!liveTrack();
+}
+
+/** Connect stream → analyser → silent gain → destination. */
+function wire() {
+  try { source && source.disconnect(); } catch {}
+  source = ctx.createMediaStreamSource(stream);
+  analyser = ctx.createAnalyser();
+  analyser.fftSize = WINDOW;
+  analyser.smoothingTimeConstant = 0;
+  // Safari only processes nodes that lead to the destination. A zero gain keeps
+  // the analyser running without playing the microphone back.
+  sink = ctx.createGain();
+  sink.gain.value = 0;
+  source.connect(analyser);
+  analyser.connect(sink);
+  sink.connect(ctx.destination);
+  detector = createDetector({ sampleRate: ctx.sampleRate, windowSize: WINDOW });
+  buf = new Float32Array(WINDOW);
+}
+
+async function tryResume() {
+  if (ctx.state === 'running') return true;
+  try {
+    await Promise.race([ctx.resume(), new Promise((r) => setTimeout(r, 400))]);
+  } catch {}
+  return ctx.state === 'running';
 }
 
 /** Ask for the microphone and wire it to the analyser. Throws the getUserMedia error. */
 export async function openMic() {
   primeAudio();
-  if (!stream || !stream.getAudioTracks().some((t) => t.readyState === 'live')) {
+  if (!liveTrack()) {
     stream = await navigator.mediaDevices.getUserMedia({
       audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
     });
-    const src = ctx.createMediaStreamSource(stream);
-    analyser = ctx.createAnalyser();
-    analyser.fftSize = WINDOW;
-    analyser.smoothingTimeConstant = 0;
-    src.connect(analyser);
-    detector = createDetector({ sampleRate: ctx.sampleRate, windowSize: WINDOW });
-    buf = new Float32Array(WINDOW);
+    wire();
   }
-  if (ctx.state !== 'running') {
-    try { await ctx.resume(); } catch { /* needs a tap */ }
+  if (!(await tryResume())) {
+    // Starting the mic can leave the first context stuck on iPhone; a context
+    // created while the mic is live is allowed to run.
+    try { await ctx.close(); } catch {}
+    newContext();
+    wire();
+    await tryResume();
   }
   return audioRunning();
 }
 
-/** Calls onReading({ freq, confidence, rms, db }) once per animation frame. */
+/** Calls onReading({ freq, confidence, rms, db }) once per animation frame (null while audio is stopped). */
 export function startLoop(onReading) {
   cancelAnimationFrame(rafId);
   const tick = () => {
-    if (analyser && ctx.state === 'running') {
+    if (analyser && ctx && ctx.state === 'running') {
       analyser.getFloatTimeDomainData(buf);
       const r = detector.detect(buf);
       r.db = 20 * Math.log10(r.rms || 1e-9);
       onReading(r);
+    } else {
+      onReading(null);
     }
     rafId = requestAnimationFrame(tick);
   };
@@ -68,6 +111,26 @@ export async function micPermission() {
   } catch {
     return 'unknown';
   }
+}
+
+/** State for the ?debug panel. */
+export function debugInfo() {
+  const t = stream && stream.getAudioTracks()[0];
+  let settings = {};
+  try { settings = t ? t.getSettings() : {}; } catch {}
+  return {
+    ctx: ctx ? ctx.state : 'none',
+    sampleRate: ctx ? ctx.sampleRate : 0,
+    track: t ? `${t.readyState}${t.muted ? ' muted' : ''}${t.enabled ? '' : ' disabled'}` : 'none',
+    settings,
+  };
+}
+
+// Any tap resumes stopped audio (iPhone only allows starting audio from a tap).
+for (const ev of ['touchend', 'pointerup', 'click']) {
+  document.addEventListener(ev, () => {
+    if (ctx && ctx.state !== 'running') ctx.resume().catch(() => {});
+  }, { passive: true });
 }
 
 // iPhone suspends audio when the app goes to the background; resume on return.

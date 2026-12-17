@@ -1,4 +1,4 @@
-import { primeAudio, openMic, startLoop, micPermission, audioRunning } from './audio.js';
+import { primeAudio, openMic, startLoop, micPermission, debugInfo } from './audio.js';
 import { nearestNote, A4_DEFAULT } from './music.js';
 
 const $ = (id) => document.getElementById(id);
@@ -85,7 +85,9 @@ function fmtCents(c) {
   return (r > 0 ? '+' : '−') + Math.abs(r);
 }
 
-function onReading({ freq, confidence, db }) {
+function onReading(reading) {
+  if (DEBUG) updateDebug(reading);
+  const { freq = 0, confidence = 0, db = -Infinity } = reading || {};
   const now = performance.now();
   const ok = freq > 0 && confidence >= CONFIDENT && db > MIN_DB;
   if (ok) {
@@ -106,6 +108,30 @@ function onReading({ freq, confidence, db }) {
     $('status').textContent = 'No signal';
     $('cents').innerHTML = '&nbsp;';
   }
+}
+
+// ---------- ?debug panel (diagnostics for testing on a phone) ----------
+const DEBUG = new URLSearchParams(location.search).has('debug');
+let debugEl = null;
+let peakDb = -Infinity;
+let lastDebug = 0;
+
+function updateDebug(r) {
+  if (!debugEl) {
+    debugEl = document.createElement('pre');
+    debugEl.style.cssText = 'position:fixed;left:8px;right:8px;bottom:calc(env(safe-area-inset-bottom) + 8px);margin:0;padding:8px;font:11px/1.35 ui-monospace,Menlo,monospace;color:#9f9;background:rgba(0,0,0,.7);border-radius:8px;white-space:pre-wrap;z-index:99;pointer-events:none';
+    document.body.appendChild(debugEl);
+  }
+  if (r) peakDb = Math.max(peakDb * 0.995 + (r.db) * 0.005, r.db);
+  const now = performance.now();
+  if (now - lastDebug < 200) return;
+  lastDebug = now;
+  const d = debugInfo();
+  debugEl.textContent = [
+    `ctx: ${d.ctx}  sr: ${d.sampleRate}  track: ${d.track}`,
+    `mic: ${['sampleRate','channelCount','echoCancellation','noiseSuppression','autoGainControl'].map((k) => `${k}=${d.settings[k]}`).join(' ')}`,
+    r ? `level: ${r.db.toFixed(1)} dBFS  peak: ${peakDb.toFixed(1)}  conf: ${r.confidence.toFixed(3)}  freq: ${r.freq.toFixed(2)}` : 'no audio frames',
+  ].join('\n');
 }
 
 boot();
