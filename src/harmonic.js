@@ -29,7 +29,7 @@ const LOCAL_MEDIAN_HZ = 60; // half-width of the broadband floor estimate
 const RUMBLE_HZ = 70;
 const FULL_MARGIN = 1; // use the whole spectrum only if it scores this much better (pure low tones: +2…3; rumble artefacts: ≤ +0.4)
 const SUB_EVIDENCE_DB = 4; // mean dB above noise of the in-between harmonics to accept fc/k
-const REFINE_TOP = 6; // refinement band: 0.75·f … 6·f (narrower spreads more, wider adds inharmonicity bias)
+const REFINE_TOP = 6;
 
 export function createHarmonicDetector({ sampleRate, windowSize = 8192, minFreq = 30, maxFreq = 1200 } = {}) {
   const N = windowSize;
@@ -64,16 +64,23 @@ export function createHarmonicDetector({ sampleRate, windowSize = 8192, minFreq 
     return arr[i] * (1 - t) + arr[i + 1] * t;
   };
 
+  // Broadband floor: median of the smoothed power within ±LOCAL_MEDIAN_HZ,
+  // computed every MEDIAN_STEP bins (sampling every other bin) and
+  // interpolated in between. The floor varies slowly; this is ~8× cheaper.
+  const MEDIAN_STEP = 4;
+  const half = Math.max(2, Math.round(LOCAL_MEDIAN_HZ / binHz));
+  const medBuf = new Float64Array(half + 2);
   function localMedian() {
-    const half = Math.max(2, Math.round(LOCAL_MEDIAN_HZ / binHz));
-    const tmp = [];
-    for (let k = 0; k < K; k++) {
-      // sparse median: sample every other bin in the neighbourhood (fast enough)
-      tmp.length = 0;
-      for (let j = Math.max(1, k - half); j <= Math.min(K - 1, k + half); j += 2) tmp.push(smooth[j]);
-      tmp.sort((a, b) => a - b);
-      local[k] = tmp[tmp.length >> 1] || 1e-30;
+    let prevK = -1, prevV = 0;
+    for (let k = 0; k < K; k += MEDIAN_STEP) {
+      let n = 0;
+      for (let j = Math.max(1, k - half); j <= Math.min(K - 1, k + half); j += 2) medBuf[n++] = smooth[j];
+      const v = n ? medBuf.subarray(0, n).sort()[n >> 1] || 1e-30 : 1e-30;
+      local[k] = v;
+      if (prevK >= 0) for (let q = prevK + 1; q < k; q++) local[q] = prevV + (v - prevV) * (q - prevK) / (k - prevK);
+      prevK = k; prevV = v;
     }
+    for (let q = prevK + 1; q < K; q++) local[q] = prevV;
   }
 
   /**

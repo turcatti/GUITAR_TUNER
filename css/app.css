@@ -42,6 +42,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .screen[hidden] { display: none; }
 
 .bg {
+  transform: translateZ(0); /* own compositing layer: redrawing one layer leaves the others alone */
   position: absolute;
   inset: 0;
   width: 100%;

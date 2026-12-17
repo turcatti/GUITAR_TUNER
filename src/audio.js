@@ -1,8 +1,9 @@
 // Microphone capture and the detection loop.
-import { createInputStream } from './pitch.js?v=11';
-import { createHarmonicDetector } from './harmonic.js?v=11';
+import { createInputStream } from './pitch.js?v=12';
+import { createHarmonicDetector } from './harmonic.js?v=12';
 
-const WORKLET_URL = new URL('./capture-worklet.js', import.meta.url).pathname + '?v=11';
+const WORKLET_URL = new URL('./capture-worklet.js', import.meta.url).pathname + '?v=12';
+const WORKER_URL = new URL('./detect-worker.js', import.meta.url).pathname + '?v=12';
 
 export const WINDOW = 8192; // ~170 ms at 48 kHz
 const DETECT_EVERY_MS = 33; // ~30 readings per second is plenty for the display
@@ -17,7 +18,6 @@ let detector = null;
 let input = null; // band-passed ring buffer
 let rafId = 0;
 let startedAt = 0;
-let lastDetect = 0;
 let last = null;
 
 function newContext() {
@@ -48,21 +48,58 @@ export function audioRunning() {
   return !!ctx && ctx.state === 'running' && !!liveTrack();
 }
 
+// Detection runs in a worker (src/detect-worker.js) so the screen never waits
+// for it; if workers are not available it runs here, on the main thread.
+let worker = null;
+function startDetector(sampleRate) {
+  if (worker === null) {
+    try {
+      worker = new Worker(WORKER_URL, { type: 'module' });
+      worker.onmessage = (e) => onDetect(e.data);
+      worker.onerror = () => { worker.terminate(); worker = false; startDetector(sampleRate); };
+    } catch { worker = false; }
+  }
+  if (worker) {
+    worker.postMessage({ type: 'init', sampleRate, windowSize: WINDOW });
+  } else {
+    detector = createHarmonicDetector({ sampleRate, windowSize: WINDOW });
+    input = createInputStream({ sampleRate, windowSize: detector.inputSize });
+  }
+  ready = !!worker || !!input;
+}
+
+let ready = false;
+let inlineSince = 0;
+function feed(block) {
+  record(block);
+  if (worker) { worker.postMessage({ type: 'block', data: block }, [block.buffer]); return; }
+  if (!input) return;
+  input.push(block);
+  inlineSince += block.length;
+  if (input.ready && inlineSince >= ctx.sampleRate * DETECT_EVERY_MS / 1000) { inlineSince = 0; onDetect(detector.detect(input.window())); }
+}
+
+function onDetect(r) {
+  r.db = 20 * Math.log10(r.rms || 1e-9);
+  r.warmup = performance.now() - startedAt < WARMUP_MS;
+  last = r;
+}
+
 /** Connect mic → capture node → silent gain → destination. */
 async function wire() {
   try { source && source.disconnect(); } catch {}
   try { capture && capture.disconnect(); } catch {}
   source = ctx.createMediaStreamSource(stream);
-  detector = createHarmonicDetector({ sampleRate: ctx.sampleRate, windowSize: WINDOW });
-  input = createInputStream({ sampleRate: ctx.sampleRate, windowSize: detector.inputSize });
+  startDetector(ctx.sampleRate);
   startedAt = performance.now();
+  last = null;
   if (ctx.audioWorklet) {
     await ctx.audioWorklet.addModule(WORKLET_URL);
     capture = new AudioWorkletNode(ctx, 'capture', { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [1] });
-    capture.port.onmessage = (e) => { record(e.data); input.push(e.data); };
+    capture.port.onmessage = (e) => feed(e.data);
   } else {
     capture = ctx.createScriptProcessor(1024, 1, 1);
-    capture.onaudioprocess = (e) => { const d = e.inputBuffer.getChannelData(0); record(d); input.push(d); };
+    capture.onaudioprocess = (e) => feed(new Float32Array(e.inputBuffer.getChannelData(0)));
   }
   // Safari only processes nodes that lead to the destination. A zero gain keeps
   // capture running without playing the microphone back.
@@ -101,22 +138,11 @@ export async function openMic() {
   return audioRunning();
 }
 
-/** Calls onReading({ freq, confidence, rms, db }) once per animation frame (null while audio is stopped). */
+/** Calls onReading(reading) once per animation frame with the latest reading (null while audio is stopped). */
 export function startLoop(onReading) {
   cancelAnimationFrame(rafId);
   const tick = () => {
-    const now = performance.now();
-    if (input && input.ready && ctx && ctx.state === 'running') {
-      if (now - lastDetect >= DETECT_EVERY_MS || !last) {
-        lastDetect = now;
-        last = detector.detect(input.window());
-        last.db = 20 * Math.log10(last.rms || 1e-9);
-        last.warmup = now - startedAt < WARMUP_MS;
-      }
-      onReading(last);
-    } else {
-      onReading(null);
-    }
+    onReading(ctx && ctx.state === 'running' && ready ? last : null);
     rafId = requestAnimationFrame(tick);
   };
   rafId = requestAnimationFrame(tick);

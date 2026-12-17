@@ -113,3 +113,18 @@ test('display smoothing ignores changes under 0.5 cent', () => {
   v = tu.update({ freq: detune(F.D3, -14), fresh: false }, 66);
   assert.ok(v.cents < -10.5 && v.cents > -14);
 });
+
+test('gate: the same reading seen on several frames counts once', async () => {
+  const { createReadingGate } = await import('../src/gate.js');
+  const g = createReadingGate({ maxStableHz: 500 });
+  // weak but steady reading: only stability can let it in, and that needs 3 different readings
+  const r = { freq: 146.8, confidence: 0.45, score: 8, rms: 0.01, db: -40 };
+  for (let k = 0; k < 6; k++) assert.equal(g.step(r, k * 16).input, null, `frame ${k}`);
+  let res;
+  for (let k = 0; k < 3; k++) res = g.step({ ...r, freq: 146.8 + k * 0.05 }, 100 + k * 33);
+  assert.ok(res.input, 'three different steady readings are accepted');
+  const rep = { ...r, freq: 146.9 };
+  const a = g.step(rep, 210), b = g.step(rep, 226);
+  assert.equal(b.input.weight, 0, 'a repeated reading carries no weight');
+  assert.equal(b.input.fresh, false);
+});

@@ -1,10 +1,10 @@
 // Bump ?v= on every deploy until the service worker (Etapa 6) handles caching: index.html, src/app.js, src/audio.js.
-export const VERSION = 11;
-import { primeAudio, openMic, startLoop, micPermission, debugInfo, recordRaw, playReference } from './audio.js?v=11';
-import { nearestNote, A4_DEFAULT, parseNote, midiToFreq } from './music.js?v=11';
-import { createStringTuner } from './strings.js?v=11';
-import { createTunerView } from './tuner-view.js?v=11';
-import { createReadingGate, CONFIDENT, MIN_SCORE, KEEP } from './gate.js?v=11';
+export const VERSION = 12;
+import { primeAudio, openMic, startLoop, micPermission, debugInfo, recordRaw, playReference } from './audio.js?v=12';
+import { nearestNote, A4_DEFAULT, parseNote, midiToFreq } from './music.js?v=12';
+import { createStringTuner } from './strings.js?v=12';
+import { createTunerView } from './tuner-view.js?v=12';
+import { createReadingGate, CONFIDENT, MIN_SCORE, KEEP } from './gate.js?v=12';
 
 const $ = (id) => document.getElementById(id);
 const GRANTED_KEY = 'tuner.micGranted';
@@ -90,7 +90,7 @@ async function boot() {
 }
 
 // ---------- main screen ----------
-const gate = createReadingGate({ a4 });
+const gate = createReadingGate({ a4, maxStableHz: 1.5 * Math.max(...NOTES.map((n) => midiToFreq(parseNote(n), a4))) });
 let quality = 'Fair signal';
 
 /** Fit the 390 × 844 design stage to the window (SPEC 4.1). */

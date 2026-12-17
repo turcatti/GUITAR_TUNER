@@ -1,7 +1,7 @@
 // Draws the main screen (SPEC 5.1–5.7) from the view state of strings.js.
 
-import { texts } from './strings.js?v=11';
-import { splitNote, clamp } from './music.js?v=11';
+import { texts } from './strings.js?v=12';
+import { splitNote, clamp } from './music.js?v=12';
 
 const $ = (id) => document.getElementById(id);
 const NS = 'http://www.w3.org/2000/svg';
@@ -90,15 +90,17 @@ export function createTunerView({ notes, onListen }) {
     const p = complete && v.silent ? 1 : proximity(c, silent);
 
     // colour of the moment
-    const accent = mix3('#FF6A3D', '#FFC04D', '#4DF08A', p);
-    set('p', p.toFixed(3) + silent, () => {
+    // redraw the blurred background only in 5 % steps of proximity (it is the costliest thing on screen)
+    const pq = Math.round(p * 20) / 20;
+    const accent = mix3('#FF6A3D', '#FFC04D', '#4DF08A', pq);
+    set('p', pq + '|' + silent, () => {
       el.screen.style.setProperty('--accent', css(accent));
       el.screen.style.setProperty('--accent-rgb', accent.join(','));
-      el.plume.setAttribute('fill', css(mix3('#FF5A2E', '#FFB238', '#3EE07A', p)));
-      el.core.setAttribute('fill', css(mix3('#D91E1E', '#F27A1A', '#0FA860', p)));
-      const side = css(mixRgb('#0E4A4E', '#0B4A3A', p));
+      el.plume.setAttribute('fill', css(mix3('#FF5A2E', '#FFB238', '#3EE07A', pq)));
+      el.core.setAttribute('fill', css(mix3('#D91E1E', '#F27A1A', '#0FA860', pq)));
+      const side = css(mixRgb('#0E4A4E', '#0B4A3A', pq));
       for (const s of el.sides) s.setAttribute('fill', side);
-      const rise = 300 + p * 330, B = 844, y = (k) => r1(B - rise * k);
+      const rise = 300 + pq * 330, B = 844, y = (k) => r1(B - rise * k);
       el.plume.setAttribute('d', `M30,${B} C20,${y(0.25)} 150,${y(0.48)} 105,${y(0.68)} C70,${y(0.86)} 140,${y(1)} 195,${y(1)} C250,${y(1)} 310,${y(0.86)} 280,${y(0.68)} C245,${y(0.48)} 370,${y(0.25)} 360,${B} Z`);
       el.glow.setAttribute('opacity', silent ? 0.55 : 1);
       el.beamGlow.setAttribute('stroke', css(accent));
