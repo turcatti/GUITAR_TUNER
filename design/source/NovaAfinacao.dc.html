@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>New tuning</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@200;300;400;500;600&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="width: 390px; height: 920px; box-sizing: border-box; position: relative; overflow: hidden; isolation: isolate; background: #05080A; color: #FFFFFF; font-family: Outfit, -apple-system, 'Helvetica Neue', Arial, sans-serif; padding: 56px 16px 40px; display: flex; flex-direction: column; gap: 22px">
+  <svg width="390" height="920" viewBox="0 0 390 920" aria-hidden="true" style="position: absolute; left: 0; top: 0; z-index: -1">
+    <defs>
+      <filter id="soft" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="40"></feGaussianBlur></filter>
+      <filter id="grain"><feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" stitchTiles="stitch"></feTurbulence><feColorMatrix values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0.5 0 0 0 -0.12"></feColorMatrix></filter>
+    </defs>
+    <g filter="url(#soft)">
+      <ellipse cx="40" cy="740" rx="150" ry="320" fill="#0E4A4E"></ellipse>
+      <ellipse cx="360" cy="680" rx="130" ry="360" fill="#0E4A4E"></ellipse>
+      
+      <ellipse cx="195" cy="860" rx="190" ry="230" fill="#FFB238" opacity="0.35"></ellipse>
+      <ellipse cx="175" cy="940" rx="150" ry="120" fill="#F27A1A" opacity="0.35"></ellipse>
+    </g>
+    <rect width="390" height="920" filter="url(#grain)" opacity="0.55"></rect>
+  </svg>
+
+
+  <div style="display: flex; align-items: center; justify-content: space-between">
+    <a href="Afinacoes.dc.html" style="min-width: 72px; height: 44px; display: flex; align-items: center; color: #FFFFFF; text-decoration: none; font-size: 17px">Cancel</a>
+    <span style="font-size: 17px; font-weight: 600">New tuning</span>
+    <a href="Afinacoes.dc.html" style="min-width: 72px; height: 44px; display: flex; align-items: center; justify-content: flex-end; color: #FFFFFF; text-decoration: none; font-size: 17px; font-weight: 600">Save</a>
+  </div>
+
+  <div style="display: flex; flex-direction: column; gap: 8px">
+    <label for="nome" style="margin-left: 4px; font-size: 13px; font-weight: 500; color: rgba(255,255,255,0.7)">Name</label>
+    <input id="nome" type="text" value="My tuning" style="height: 52px; box-sizing: border-box; border: 0; border-radius: 14px; background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.2); box-shadow: inset 0 1px 0 rgba(255,255,255,0.22); backdrop-filter: blur(24px) saturate(180%); -webkit-backdrop-filter: blur(24px) saturate(180%); padding: 0 16px; font: inherit; font-size: 17px; color: #FFFFFF">
+  </div>
+
+  <div style="display: flex; flex-direction: column; gap: 8px">
+    <div style="display: flex; justify-content: space-between; align-items: baseline; padding: 0 4px">
+      <span style="font-size: 13px; font-weight: 500; color: rgba(255,255,255,0.7)">Strings · Guitar, 6 strings</span>
+      <button type="button" onClick="{{reset}}" style="height: 32px; border: 0; background: transparent; padding: 0; font: inherit; font-size: 13px; font-weight: 600; color: #FFFFFF; cursor: pointer">Reset to Standard</button>
+    </div>
+    <div style="background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.2); box-shadow: inset 0 1px 0 rgba(255,255,255,0.22); backdrop-filter: blur(24px) saturate(180%); -webkit-backdrop-filter: blur(24px) saturate(180%); border-radius: 14px; padding: 0 12px 0 16px">
+      <sc-for list="{{rows}}" as="r" hint-placeholder-count="6">
+        <div style="display: flex; align-items: center; gap: 12px; min-height: 64px; border-bottom: 1px solid {{r.sep}}">
+          <span style="width: 28px; font-size: 13px; color: rgba(255,255,255,0.7)">{{r.num}}</span>
+          <span style="flex: 1; display: flex; flex-direction: column; gap: 2px">
+            <span style="font-size: 26px; font-weight: 500; font-variant-numeric: tabular-nums">{{r.note}}</span>
+            <span style="font-size: 13px; color: {{r.subColor}}; font-variant-numeric: tabular-nums">{{r.sub}}</span>
+          </span>
+          <button type="button" aria-label="Half step down, string {{r.num}}" onClick="{{r.down}}" style="width: 44px; height: 44px; border: 0; border-radius: 22px; background: rgba(255,255,255,0.08); color: #FFFFFF; cursor: pointer; display: flex; align-items: center; justify-content: center; padding: 0"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14"></path></svg></button>
+          <button type="button" aria-label="Half step up, string {{r.num}}" onClick="{{r.up}}" style="width: 44px; height: 44px; border: 0; border-radius: 22px; background: rgba(255,255,255,0.08); color: #FFFFFF; cursor: pointer; display: flex; align-items: center; justify-content: center; padding: 0"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14"></path><path d="M12 5v14"></path></svg></button>
+        </div>
+      </sc-for>
+    </div>
+  </div>
+
+  <div style="background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.2); box-shadow: inset 0 1px 0 rgba(255,255,255,0.22); backdrop-filter: blur(24px) saturate(180%); -webkit-backdrop-filter: blur(24px) saturate(180%); border-radius: 14px; padding: 0 16px; min-height: 56px; display: flex; align-items: center; justify-content: space-between">
+    <span style="font-size: 17px">Add to favorites</span>
+    <button type="button" role="switch" aria-checked="{{favChecked}}" aria-label="Add to favorites" onClick="{{toggleFav}}" style="width: 52px; height: 32px; border: 0; border-radius: 16px; background: {{favTrack}}; position: relative; cursor: pointer; padding: 0">
+      <span style="position: absolute; top: 2px; left: {{favKnob}}; width: 28px; height: 28px; border-radius: 14px; background: #FFFFFF; box-shadow: 0 1px 3px rgba(17,18,20,0.25)"></span>
+    </button>
+  </div>
+
+  <div style="display: flex; flex-direction: column; align-items: center; gap: 4px">
+    <span style="font-size: 13px; color: rgba(255,255,255,0.7)">Result</span>
+    <span style="font-size: 20px; font-weight: 600; letter-spacing: 0.12em">{{resumo}}</span>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":920}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { m: [38, 45, 50, 55, 59, 64], fav: true };
+  }
+  renderVals() {
+    const STD = [40, 45, 50, 55, 59, 64];
+    const N = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B'];
+    const name = (m) => N[m % 12] + (Math.floor(m / 12) - 1);
+    const hz = (m) => (440 * Math.pow(2, (m - 69) / 12)).toFixed(1) + ' Hz';
+    const s = this.state;
+    const set = (i, d) => () => { const m = s.m.slice(); m[i] = Math.max(STD[i] - 7, Math.min(STD[i] + 5, m[i] + d)); this.setState({ m }); };
+    const rows = s.m.map((m, i) => {
+      const diff = m - STD[i];
+      return {
+        num: String(6 - i), note: name(m),
+        sub: hz(m) + (diff ? ' · ' + (diff > 0 ? '+' : '−') + Math.abs(diff) + ' semitone' + (Math.abs(diff) > 1 ? 's' : '') : ''),
+        subColor: diff ? '#FFC04D' : 'rgba(255,255,255,0.7)',
+        sep: i === 5 ? 'transparent' : 'rgba(255,255,255,0.14)',
+        down: set(i, -1), up: set(i, 1)
+      };
+    });
+    return {
+      rows,
+      resumo: s.m.map((m) => N[m % 12]).join(' '),
+      reset: () => this.setState({ m: STD.slice() }),
+      favChecked: s.fav ? 'true' : 'false', favTrack: s.fav ? '#32D74B' : 'rgba(255,255,255,0.24)', favKnob: s.fav ? '22px' : '2px',
+      toggleFav: () => this.setState({ fav: !s.fav })
+    };
+  }
+}
+</script>
+</body>
+</html>

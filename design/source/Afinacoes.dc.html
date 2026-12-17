@@ -1,0 +1,219 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Tunings and instrument</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@200;300;400;500;600&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="width: 390px; height: 1520px; box-sizing: border-box; position: relative; overflow: hidden; isolation: isolate; background: #05080A; color: #FFFFFF; font-family: Outfit, -apple-system, 'Helvetica Neue', Arial, sans-serif; padding: 60px 16px 140px; display: flex; flex-direction: column; gap: 24px">
+  <svg width="390" height="1520" viewBox="0 0 390 1520" aria-hidden="true" style="position: absolute; left: 0; top: 0; z-index: -1">
+    <defs>
+      <filter id="soft" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="40"></feGaussianBlur></filter>
+      <filter id="grain"><feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" stitchTiles="stitch"></feTurbulence><feColorMatrix values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0.5 0 0 0 -0.12"></feColorMatrix></filter>
+    </defs>
+    <g filter="url(#soft)">
+      <ellipse cx="40" cy="1340" rx="150" ry="320" fill="#0E4A4E"></ellipse>
+      <ellipse cx="360" cy="1280" rx="130" ry="360" fill="#0E4A4E"></ellipse>
+      <ellipse cx="330" cy="120" rx="160" ry="220" fill="#0E4A4E" opacity="0.7"></ellipse>
+      <ellipse cx="195" cy="1460" rx="190" ry="230" fill="#FFB238" opacity="0.35"></ellipse>
+      <ellipse cx="175" cy="1540" rx="150" ry="120" fill="#F27A1A" opacity="0.35"></ellipse>
+    </g>
+    <rect width="390" height="1520" filter="url(#grain)" opacity="0.55"></rect>
+  </svg>
+
+
+  <div style="display: flex; flex-direction: column; gap: 2px; padding: 0 4px">
+    <h1 style="margin: 0; font-size: 40px; font-weight: 300; line-height: 1.1">Tunings</h1>
+    <span style="font-size: 15px; font-weight: 500; color: rgba(255,255,255,0.7)">{{resumo}}</span>
+  </div>
+
+  <section style="display: flex; flex-direction: column; gap: 8px">
+    <h2 style="margin: 0 0 0 4px; font-size: 14px; font-weight: 500; color: rgba(255,255,255,0.7)">Instrument</h2>
+    <div style="background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.2); box-shadow: inset 0 1px 0 rgba(255,255,255,0.22); backdrop-filter: blur(24px) saturate(180%); -webkit-backdrop-filter: blur(24px) saturate(180%); border-radius: 16px; padding: 16px; display: flex; flex-direction: column; gap: 18px">
+      <div style="display: flex; flex-direction: column; gap: 8px">
+        <span style="font-size: 16px; font-weight: 600">Type</span>
+        <div style="display: flex; gap: 2px; padding: 3px; background: rgba(255,255,255,0.08); border-radius: 10px">
+          <sc-for list="{{instOpts}}" as="o" hint-placeholder-count="2"><button type="button" aria-pressed="{{o.pressed}}" onClick="{{o.pick}}" style="flex: 1; height: 38px; border: 0; border-radius: 8px; font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; color: {{o.fg}}; background: {{o.bg}}; box-shadow: {{o.shadow}}">{{o.label}}</button></sc-for>
+        </div>
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 8px">
+        <span style="font-size: 16px; font-weight: 600">Strings</span>
+        <div style="display: flex; gap: 2px; padding: 3px; background: rgba(255,255,255,0.08); border-radius: 10px">
+          <sc-for list="{{nOpts}}" as="o" hint-placeholder-count="3"><button type="button" aria-pressed="{{o.pressed}}" onClick="{{o.pick}}" style="flex: 1; height: 38px; border: 0; border-radius: 8px; font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; color: {{o.fg}}; background: {{o.bg}}; box-shadow: {{o.shadow}}">{{o.label}}</button></sc-for>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section style="display: flex; flex-direction: column; gap: 8px">
+    <h2 style="margin: 0 0 0 4px; font-size: 14px; font-weight: 500; color: rgba(255,255,255,0.7)">Other options</h2>
+    <div style="background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.2); box-shadow: inset 0 1px 0 rgba(255,255,255,0.22); backdrop-filter: blur(24px) saturate(180%); -webkit-backdrop-filter: blur(24px) saturate(180%); border-radius: 16px; padding: 0 16px">
+      <div style="display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 66px; border-bottom: 1px solid rgba(255,255,255,0.14)">
+        <div style="display: flex; flex-direction: column; gap: 1px">
+          <span style="font-size: 16px; font-weight: 600">Reference</span>
+          <span style="font-size: 14px; font-weight: 500; color: rgba(255,255,255,0.7)">A4 pitch</span>
+        </div>
+        <div style="display: flex; align-items: center; gap: 2px">
+          <button type="button" aria-label="Lower reference" onClick="{{a4Down}}" style="width: 44px; height: 44px; border: 0; border-radius: 22px; background: rgba(255,255,255,0.08); color: #FFFFFF; cursor: pointer; display: flex; align-items: center; justify-content: center; padding: 0"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14"></path></svg></button>
+          <span style="width: 76px; text-align: center; font-size: 22px; font-weight: 500; font-variant-numeric: tabular-nums">{{a4}} Hz</span>
+          <button type="button" aria-label="Raise reference" onClick="{{a4Up}}" style="width: 44px; height: 44px; border: 0; border-radius: 22px; background: rgba(255,255,255,0.08); color: #FFFFFF; cursor: pointer; display: flex; align-items: center; justify-content: center; padding: 0"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14"></path><path d="M12 5v14"></path></svg></button>
+        </div>
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 8px; padding: 14px 0 16px">
+        <div style="display: flex; flex-direction: column; gap: 1px">
+          <span style="font-size: 16px; font-weight: 600">String detection</span>
+          <span style="font-size: 14px; font-weight: 500; color: rgba(255,255,255,0.7)">{{detectHint}}</span>
+        </div>
+        <div style="display: flex; gap: 2px; padding: 3px; background: rgba(255,255,255,0.08); border-radius: 10px">
+          <sc-for list="{{detectOpts}}" as="o" hint-placeholder-count="2"><button type="button" aria-pressed="{{o.pressed}}" onClick="{{o.pick}}" style="flex: 1; height: 38px; border: 0; border-radius: 8px; font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; color: {{o.fg}}; background: {{o.bg}}; box-shadow: {{o.shadow}}">{{o.label}}</button></sc-for>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <sc-for list="{{groups}}" as="g" hint-placeholder-count="3">
+    <section style="display: flex; flex-direction: column; gap: 8px">
+      <h2 style="margin: 0 0 0 4px; font-size: 14px; font-weight: 500; color: rgba(255,255,255,0.7)">{{g.title}}</h2>
+      <div style="background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.2); box-shadow: inset 0 1px 0 rgba(255,255,255,0.22); backdrop-filter: blur(24px) saturate(180%); -webkit-backdrop-filter: blur(24px) saturate(180%); border-radius: 16px; padding-left: 16px">
+        <sc-for list="{{g.rows}}" as="r" hint-placeholder-count="3">
+          <div style="display: flex; align-items: center; gap: 4px; min-height: 64px; border-bottom: 1px solid {{r.sep}}; padding-right: 6px">
+            <button type="button" aria-pressed="{{r.pressed}}" onClick="{{r.pick}}" style="flex: 1; min-width: 0; min-height: 64px; border: 0; background: transparent; color: #FFFFFF; font: inherit; cursor: pointer; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0; text-align: left">
+              <span style="display: flex; flex-direction: column; gap: 1px">
+                <span style="font-size: 18px; font-weight: {{r.weight}}">{{r.name}}</span>
+                <span style="font-size: 14px; font-weight: 500; color: rgba(255,255,255,0.7); letter-spacing: 0.12em">{{r.notes}}</span>
+              </span>
+              <sc-if value="{{r.active}}" hint-placeholder-val="{{ false }}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#32D74B" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg></sc-if>
+            </button>
+            <button type="button" aria-pressed="{{r.favPressed}}" aria-label="Favorite: {{r.name}}" onClick="{{r.fav}}" style="width: 44px; height: 44px; border: 0; background: transparent; cursor: pointer; display: flex; align-items: center; justify-content: center; padding: 0">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="{{r.starFill}}" stroke="{{r.starStroke}}" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"></path></svg>
+            </button>
+          </div>
+        </sc-for>
+      </div>
+    </section>
+  </sc-for>
+
+  <section style="display: flex; flex-direction: column; gap: 8px">
+    <h2 style="margin: 0 0 0 4px; font-size: 14px; font-weight: 500; color: rgba(255,255,255,0.7)">Custom</h2>
+    <a href="NovaAfinacao.dc.html" style="display: flex; align-items: center; gap: 10px; min-height: 58px; padding: 0 16px; background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.2); box-shadow: inset 0 1px 0 rgba(255,255,255,0.22); backdrop-filter: blur(24px) saturate(180%); -webkit-backdrop-filter: blur(24px) saturate(180%); border-radius: 16px; color: #FFFFFF; text-decoration: none; font-size: 18px; font-weight: 500">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14"></path><path d="M12 5v14"></path></svg>New tuning
+    </a>
+  </section>
+
+  <nav aria-label="Main navigation" style="position: absolute; left: 50%; bottom: 30px; transform: translateX(-50%); display: flex; gap: 2px; padding: 5px; background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.2); border-radius: 28px; background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.2); box-shadow: inset 0 1px 0 rgba(255,255,255,0.22); backdrop-filter: blur(24px) saturate(180%); -webkit-backdrop-filter: blur(24px) saturate(180%)">
+    <a href="Main.dc.html" style="display: flex; align-items: center; gap: 8px; height: 46px; padding: 0 20px; border-radius: 23px; color: rgba(255,255,255,0.7); text-decoration: none; font-size: 16px; font-weight: 600; white-space: nowrap">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 16a8 8 0 0 1 16 0"></path><path d="M12 16l4-5"></path></svg>Tuner
+    </a>
+    <a href="Afinacoes.dc.html" aria-current="page" style="display: flex; align-items: center; gap: 8px; height: 46px; padding: 0 20px; border-radius: 23px; background: rgba(255,255,255,0.24); box-shadow: inset 0 1px 0 rgba(255,255,255,0.45), inset 0 0 0 1px rgba(255,255,255,0.3); color: #FFFFFF; text-decoration: none; font-size: 16px; font-weight: 600; white-space: nowrap">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h10"></path><path d="M4 17h6"></path><circle cx="17" cy="7" r="3"></circle><circle cx="13" cy="17" r="3"></circle><path d="M16 17h4"></path></svg>Tunings
+    </a>
+  </nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1520}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { inst: 'guitarra', n: 6, layout: 0, hand: 'destro', a4: 440, detect: 'auto', tuning: 'std', favs: { std: true, eb: true, dropd: true, openg: true } };
+  }
+  renderVals() {
+    const s = this.state;
+    const INK = '#FFFFFF', GRAY = 'rgba(255,255,255,0.7)';
+    const seg = (label, active, pick) => ({ label, pick, pressed: active ? 'true' : 'false', bg: active ? 'rgba(255,255,255,0.24)' : 'transparent', fg: active ? INK : GRAY, shadow: active ? 'inset 0 1px 0 rgba(255,255,255,0.45), inset 0 0 0 1px rgba(255,255,255,0.3)' : 'none' });
+    const T = {
+      'guitarra-6': [
+        ['Standard', 'std', 'Standard', 'E A D G B E'],
+        ['Standard', 'eb', 'Half step down', 'E♭ A♭ D♭ G♭ B♭ E♭'],
+        ['Drop', 'dropd', 'Drop D', 'D A D G B E'],
+        ['Drop', 'dropcs', 'Drop C♯', 'C♯ G♯ C♯ F♯ A♯ D♯'],
+        ['Drop', 'dropc', 'Drop C', 'C G C F A D'],
+        ['Open', 'openg', 'Open G', 'D G D G B D'],
+        ['Open', 'opend', 'Open D', 'D A D F♯ A D'],
+        ['Open', 'dadgad', 'DADGAD', 'D A D G A D']
+      ],
+      'guitarra-7': [
+        ['Standard', 'std', 'Standard', 'B E A D G B E'],
+        ['Standard', 'eb', 'Half step down', 'B♭ E♭ A♭ D♭ G♭ B♭ E♭'],
+        ['Drop', 'dropa', 'Drop A', 'A E A D G B E']
+      ],
+      'guitarra-8': [
+        ['Standard', 'std', 'Standard', 'F♯ B E A D G B E'],
+        ['Drop', 'drope', 'Drop E', 'E B E A D G B E']
+      ],
+      'baixo-4': [
+        ['Standard', 'std', 'Standard', 'E A D G'],
+        ['Standard', 'eb', 'Half step down', 'E♭ A♭ D♭ G♭'],
+        ['Drop', 'dropd', 'Drop D', 'D A D G']
+      ],
+      'baixo-5': [
+        ['Standard', 'std', 'Standard', 'B E A D G'],
+        ['Drop', 'dropa', 'Drop A', 'A E A D G']
+      ],
+      'baixo-6': [
+        ['Standard', 'std', 'Standard', 'B E A D G C']
+      ]
+    };
+    const reset = { layout: 0, tuning: 'std' };
+    const instOpts = [['guitarra', 'Guitar', 6], ['baixo', 'Bass', 4]].map(([id, label, n]) =>
+      seg(label, s.inst === id, () => this.setState({ inst: id, n, ...reset })));
+    const ns = s.inst === 'guitarra' ? [6, 7, 8] : [4, 5, 6];
+    const nOpts = ns.map((n) => seg(n + ' strings', s.n === n, () => this.setState({ n, ...reset })));
+
+    const destro = s.hand === 'destro';
+    const a = Math.ceil(s.n / 2), b = Math.floor(s.n / 2);
+    const col = (k, x, y0, y1) => Array.from({ length: k }, (_, i) => ({ x, y: Math.round((y0 + i * ((y1 - y0) / Math.max(k - 1, 1))) * 10) / 10 }));
+    const SPLIT = 'M15,76 C15,68 4,62 4,52 L5,10 Q6,3 14,3 Q19,3 22,7 Q25,3 30,3 Q38,3 39,10 L40,52 C40,62 29,68 29,76 Z';
+    const LINE = 'M15,76 C15,70 6,66 6,58 L6,10 Q6,3 13,3 L24,3 Q36,3 36,14 C36,34 31,44 32,58 C33,66 29,70 29,76 Z';
+    const flip = destro ? '' : 'translate(44,0) scale(-1,1)';
+    const layouts = [
+      { label: a + ' + ' + b, path: SPLIT, flip: '', dots: (destro ? col(a, 11, 13, 50) : col(b, 11, 13, 50)).concat(destro ? col(b, 33, 13, 50) : col(a, 33, 13, 50)) },
+      { label: s.n + ' in line', path: LINE, flip, dots: col(s.n, destro ? 12 : 32, 10, 60) }
+    ];
+    const layoutOpts = layouts.map((l, i) => ({
+      ...l, pressed: s.layout === i ? 'true' : 'false',
+      border: s.layout === i ? 'rgba(255,255,255,0.75)' : 'rgba(255,255,255,0.2)', edge: s.layout === i ? '#6E6E73' : '#3A3A3E', dot: s.layout === i ? INK : '#6E6E73',
+      pick: () => this.setState({ layout: i })
+    }));
+    const handOpts = [['destro', 'Right'], ['canhoto', 'Left']].map(([id, label]) =>
+      seg(label, s.hand === id, () => this.setState({ hand: id })));
+    const detectOpts = [['auto', 'Automatic'], ['manual', 'Manual']].map(([id, label]) =>
+      seg(label, s.detect === id, () => this.setState({ detect: id })));
+
+    const list = T[s.inst + '-' + s.n] || [];
+    const groups = [];
+    list.forEach(([g, id, name, notes]) => {
+      let grp = groups.find((x) => x.title === g);
+      if (!grp) { grp = { title: g, rows: [] }; groups.push(grp); }
+      const on = s.tuning === id, fav = !!s.favs[id];
+      grp.rows.push({
+        name, notes, active: on, pressed: on ? 'true' : 'false', weight: on ? 600 : 500,
+        favPressed: fav ? 'true' : 'false', starFill: fav ? INK : 'none', starStroke: fav ? INK : '#6E6E73',
+        pick: () => this.setState({ tuning: id }),
+        fav: () => this.setState({ favs: { ...s.favs, [id]: !fav } })
+      });
+    });
+    groups.forEach((g) => g.rows.forEach((r, i) => { r.sep = i === g.rows.length - 1 ? 'transparent' : 'rgba(255,255,255,0.14)'; }));
+    const cur = list.find((t) => t[1] === s.tuning) || list[0];
+
+    return {
+      resumo: (s.inst === 'guitarra' ? 'Guitar' : 'Bass') + ' · ' + s.n + ' strings · ' + (cur ? cur[2] : ''),
+      instOpts, nOpts, layoutOpts, handOpts, detectOpts, groups,
+      a4: s.a4,
+      a4Down: () => this.setState({ a4: Math.max(415, s.a4 - 1) }),
+      a4Up: () => this.setState({ a4: Math.min(466, s.a4 + 1) }),
+      detectHint: s.detect === 'auto' ? 'The app recognizes the string you play' : 'You pick the string yourself'
+    };
+  }
+}
+</script>
+</body>
+</html>

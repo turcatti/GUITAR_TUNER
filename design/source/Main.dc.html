@@ -1,0 +1,312 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Tuner</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@200;300;400;500;600&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; position: relative; overflow: hidden; background: #05080A; color: #FFFFFF; font-family: Outfit, -apple-system, 'Helvetica Neue', Arial, sans-serif">
+  <svg width="390" height="844" viewBox="0 0 390 844" aria-hidden="true" style="position: absolute; left: 0; top: 0; opacity: {{glowOp}}">
+    <defs>
+      <filter id="soft" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="38"></feGaussianBlur></filter>
+      <filter id="grain"><feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" stitchTiles="stitch"></feTurbulence><feColorMatrix values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0.5 0 0 0 -0.12"></feColorMatrix></filter>
+      <linearGradient id="topShade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#05080A" stop-opacity="1"></stop><stop offset="0.42" stop-color="#05080A" stop-opacity="0.15"></stop><stop offset="1" stop-color="#05080A" stop-opacity="0"></stop></linearGradient>
+    </defs>
+    <g filter="url(#soft)">
+      <ellipse cx="40" cy="660" rx="150" ry="340" fill="{{side}}"></ellipse>
+      <ellipse cx="360" cy="600" rx="130" ry="380" fill="{{side}}"></ellipse>
+      <path d="{{plume}}" fill="{{plumeC}}" opacity="0.8"></path>
+      <ellipse cx="175" cy="860" rx="150" ry="120" fill="{{coreC}}" opacity="0.75"></ellipse>
+    </g>
+    <rect width="390" height="844" fill="url(#topShade)"></rect>
+    <ellipse cx="195" cy="392" rx="230" ry="80" fill="#05080A" opacity="0.5" filter="url(#soft)"></ellipse>
+    <rect width="390" height="844" filter="url(#grain)" opacity="0.55"></rect>
+  </svg>
+
+
+  <div style="position: absolute; left: 20px; right: 20px; top: 56px; display: flex; align-items: center; justify-content: space-between; gap: 8px">
+    <sc-if value="{{isCordas}}" hint-placeholder-val="{{ true }}">
+      <a href="Favoritas.dc.html" aria-label="Tuning: {{tunName}}, {{tunNotes}}. Change" style="display: flex; align-items: center; gap: 10px; height: 48px; padding: 0 14px 0 16px; border-radius: 24px; background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.24); box-shadow: inset 0 1px 0 rgba(255,255,255,0.28), 0 10px 30px rgba(0,0,0,0.18); backdrop-filter: blur(24px) saturate(180%); -webkit-backdrop-filter: blur(24px) saturate(180%); color: #FFFFFF; text-decoration: none">
+        <span style="font-size: 16px; font-weight: 500">{{tunName}}</span>
+        <span style="font-size: 13px; font-weight: 400; letter-spacing: 0.08em; opacity: 0.85">{{tunNotes}}</span>
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg>
+      </a>
+    </sc-if>
+    <sc-if value="{{isChrom}}" hint-placeholder-val="{{ false }}">
+      <span style="display: flex; align-items: center; height: 48px; padding: 0 18px; border-radius: 24px; background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.24); box-shadow: inset 0 1px 0 rgba(255,255,255,0.28), 0 10px 30px rgba(0,0,0,0.18); backdrop-filter: blur(24px) saturate(180%); -webkit-backdrop-filter: blur(24px) saturate(180%); font-size: 16px; font-weight: 500">Chromatic</span>
+    </sc-if>
+    <a href="{{modeHref}}" aria-label="{{modeLabel}}" style="display: flex; align-items: center; gap: 6px; height: 48px; padding: 0 14px; border-radius: 24px; background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.24); box-shadow: inset 0 1px 0 rgba(255,255,255,0.28), 0 10px 30px rgba(0,0,0,0.18); backdrop-filter: blur(24px) saturate(180%); -webkit-backdrop-filter: blur(24px) saturate(180%); color: #FFFFFF; text-decoration: none; font-size: 14px; font-weight: 500">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 3v7a3 3 0 0 0 6 0V3"></path><path d="M12 13v8"></path></svg>{{modeShort}}
+    </a>
+  </div>
+
+  <div style="position: absolute; left: 0; right: 0; top: 132px; display: flex; flex-direction: column; align-items: center; text-shadow: 0 2px 24px rgba(0,0,0,0.25)">
+    <sc-if value="{{hasNote}}" hint-placeholder-val="{{ true }}">
+      <div style="display: flex; align-items: flex-start">
+        <span style="font-size: 136px; font-weight: 200; line-height: 1; letter-spacing: -4px">{{note}}</span>
+        <span style="font-size: 30px; font-weight: 300; margin: 16px 0 0 4px; opacity: 0.85">{{oct}}</span>
+      </div>
+      <span style="font-size: 15px; font-weight: 400; opacity: 0.85; font-variant-numeric: tabular-nums">{{hz}}</span>
+      <span style="margin-top: 4px; font-size: 12px; font-weight: 400; opacity: 0.6">{{signal}} · A4 440 Hz</span>
+    </sc-if>
+    <sc-if value="{{noNote}}" hint-placeholder-val="{{ false }}">
+      <span style="margin-top: 56px; font-size: 36px; font-weight: 200">Play a string</span>
+    </sc-if>
+  </div>
+
+  <div role="img" aria-label="{{meterLabel}}" style="position: absolute; left: 20px; top: 318px; width: 350px; height: 150px">
+    <svg width="350" height="130" viewBox="0 0 350 130" aria-hidden="true" style="position: absolute; left: 0; top: 0">
+      <defs><filter id="beamGlow" x="-200%" y="-20%" width="500%" height="140%"><feGaussianBlur stdDeviation="5"></feGaussianBlur></filter></defs>
+      <rect x="{{zoneX}}" y="40" width="{{zoneW}}" height="64" rx="4" fill="{{zoneFill}}"></rect>
+      <sc-for list="{{ticks}}" as="t" hint-placeholder-count="101"><line x1="{{t.x}}" y1="60" x2="{{t.x}}" y2="{{t.y2}}" stroke="#FFFFFF" stroke-opacity="{{t.op}}" stroke-width="{{t.w}}"></line></sc-for>
+      <sc-for list="{{tLabels}}" as="g" hint-placeholder-count="5"><text x="{{g.x}}" y="112" text-anchor="middle" font-size="11" font-weight="400" fill="#FFFFFF" fill-opacity="0.7" font-family="Outfit, sans-serif">{{g.t}}</text></sc-for>
+      <g opacity="{{beamOp}}">
+        <line x1="{{beamX}}" y1="26" x2="{{beamX}}" y2="100" stroke="{{beamC}}" stroke-width="10" opacity="0.55" filter="url(#beamGlow)"></line>
+        <line x1="{{beamX}}" y1="26" x2="{{beamX}}" y2="100" stroke="#FFFFFF" stroke-width="{{beamW}}" stroke-linecap="round"></line>
+        <text x="{{beamX}}" y="16" text-anchor="middle" font-size="15" font-weight="500" fill="#FFFFFF" font-family="Outfit, sans-serif" opacity="{{numOp}}">{{centsTxt}}</text>
+        <path d="M-6,8 l4,4 l8,-9" transform="{{checkT}}" fill="none" stroke="#FFFFFF" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" opacity="{{checkOp}}"></path>
+      </g>
+    </svg>
+    <div style="position: absolute; left: 0; right: 0; top: 128px; display: flex; justify-content: space-between; font-size: 13px; font-weight: 400; opacity: 0.8">
+      <span>♭ flat</span><span>sharp ♯</span>
+    </div>
+  </div>
+
+  <div style="position: absolute; left: 16px; right: 16px; top: {{cardTop}}; box-sizing: border-box; padding: 18px 18px 20px; border-radius: 32px; background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.24); box-shadow: inset 0 1px 0 rgba(255,255,255,0.28), 0 10px 30px rgba(0,0,0,0.18); backdrop-filter: blur(24px) saturate(180%); -webkit-backdrop-filter: blur(24px) saturate(180%); text-shadow: 0 1px 14px rgba(0,0,0,0.3); display: flex; flex-direction: column; gap: 10px">
+    <div style="display: flex; align-items: center; justify-content: space-between">
+      <div style="display: flex; gap: 6px">
+        <span style="display: flex; align-items: center; height: 30px; padding: 0 12px; border-radius: 15px; background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.26); font-size: 13px; font-weight: 500">{{chip}}</span>
+        <sc-if value="{{isCordas}}" hint-placeholder-val="{{ true }}"><span style="display: flex; align-items: center; gap: 5px; height: 30px; padding: 0 12px; border-radius: 15px; border: 1px solid rgba(255,255,255,0.26); background: {{detectBg}}; font-size: 13px; font-weight: 500"><sc-if value="{{manual}}" hint-placeholder-val="{{ false }}"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"></rect><path d="M8 11V8a4 4 0 0 1 8 0v3"></path></svg></sc-if>{{detectTxt}}</span></sc-if>
+      </div>
+      <sc-if value="{{showListen}}" hint-placeholder-val="{{ true }}">
+        <button type="button" aria-label="{{listen}}" style="width: 44px; height: 44px; border-radius: 22px; border: 1px solid rgba(255,255,255,0.26); background: rgba(255,255,255,0.1); box-shadow: inset 0 1px 0 rgba(255,255,255,0.25); color: #FFFFFF; cursor: pointer; display: flex; align-items: center; justify-content: center; padding: 0">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z"></path><path d="M16.5 8.5a5 5 0 0 1 0 7"></path></svg>
+        </button>
+      </sc-if>
+    </div>
+    <span style="font-size: 32px; font-weight: 300; line-height: 1.1">{{verdict}}</span>
+    <sc-if value="{{showDetail}}" hint-placeholder-val="{{ false }}"><span style="font-size: 14px; font-weight: 400; opacity: 0.85">{{detail}}</span></sc-if>
+    <sc-if value="{{isCordas}}" hint-placeholder-val="{{ true }}">
+      <div style="display: flex; justify-content: space-between; margin-top: 2px">
+        <sc-for list="{{strings}}" as="c" hint-placeholder-count="6">
+          <button type="button" aria-label="{{c.label}}" style="width: {{c.size}}; height: {{c.size}}; border-radius: 50%; box-sizing: border-box; border: 1px solid {{c.border}}; background: {{c.bg}}; box-shadow: {{c.shadow}}; position: relative; color: #FFFFFF; font: inherit; font-size: 16px; font-weight: {{c.weight}}; cursor: pointer; padding: 0; display: flex; align-items: center; justify-content: center; gap: 1px">{{c.note}}<sc-if value="{{c.done}}" hint-placeholder-val="{{ false }}"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg></sc-if></button>
+        </sc-for>
+      </div>
+    </sc-if>
+    <sc-if value="{{isChrom}}" hint-placeholder-val="{{ false }}">
+      <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 2px">
+        <sc-for list="{{chromTiles}}" as="m" hint-placeholder-count="2"><div style="height: 58px; box-sizing: border-box; padding: 8px 14px; border-radius: 18px; background: rgba(255,255,255,0.07); border: 1px solid rgba(255,255,255,0.22); box-shadow: inset 0 1px 0 rgba(255,255,255,0.2); display: flex; flex-direction: column; justify-content: center; gap: 1px"><span style="font-size: 12px; opacity: 0.75">{{m.k}}</span><span style="font-size: 18px; font-weight: 400; font-variant-numeric: tabular-nums">{{m.v}}</span></div></sc-for>
+      </div>
+    </sc-if>
+  </div>
+
+  <nav aria-label="Main navigation" style="position: absolute; left: 50%; bottom: 24px; transform: translateX(-50%); display: flex; gap: 2px; padding: 5px; border-radius: 30px; background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.24); box-shadow: inset 0 1px 0 rgba(255,255,255,0.28), 0 10px 30px rgba(0,0,0,0.18); backdrop-filter: blur(24px) saturate(180%); -webkit-backdrop-filter: blur(24px) saturate(180%)">
+    <a href="Main.dc.html" aria-current="page" style="display: flex; align-items: center; gap: 8px; height: 46px; padding: 0 20px; border-radius: 23px; background: {{accentGlass}}; box-shadow: inset 0 1px 0 rgba(255,255,255,0.45), inset 0 0 0 1px {{accentEdge}}; color: #FFFFFF; text-decoration: none; font-size: 15px; font-weight: 500; white-space: nowrap">Tuner</a>
+    <a href="Afinacoes.dc.html" style="display: flex; align-items: center; gap: 8px; height: 46px; padding: 0 20px; border-radius: 23px; color: #FFFFFF; text-decoration: none; font-size: 15px; font-weight: 500; white-space: nowrap">Tunings</a>
+  </nav>
+
+  <sc-if value="{{sheet}}" hint-placeholder-val="{{ false }}">
+    <a href="Main.dc.html" aria-label="Close" style="position: absolute; inset: 0; background: rgba(0,0,0,0.25)"></a>
+    <div role="dialog" aria-label="Favorites" style="position: absolute; left: 10px; right: 10px; bottom: 10px; border-radius: 36px; padding: 10px 22px 22px; background: rgba(40,14,6,0.55); border: 1px solid rgba(255,255,255,0.22); backdrop-filter: blur(28px); -webkit-backdrop-filter: blur(28px); display: flex; flex-direction: column">
+      <span aria-hidden="true" style="align-self: center; width: 36px; height: 5px; border-radius: 3px; background: rgba(255,255,255,0.4)"></span>
+      <div style="display: flex; align-items: baseline; justify-content: space-between; padding: 14px 0 6px">
+        <span style="font-size: 26px; font-weight: 300">Favorites</span>
+        <span style="font-size: 13px; opacity: 0.8">Guitar · 6 strings</span>
+      </div>
+      <sc-for list="{{favs}}" as="f" hint-placeholder-count="4">
+        <a href="Main.dc.html" style="display: flex; align-items: center; justify-content: space-between; min-height: 60px; border-bottom: 1px solid rgba(255,255,255,0.16); color: #FFFFFF; text-decoration: none">
+          <span style="display: flex; flex-direction: column; gap: 1px">
+            <span style="font-size: 18px; font-weight: 400">{{f.name}}</span>
+            <span style="font-size: 13px; opacity: 0.8; letter-spacing: 0.12em">{{f.notes}}</span>
+          </span>
+          <sc-if value="{{f.on}}" hint-placeholder-val="{{ false }}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-label="Selected" role="img"><path d="M5 12l5 5 9-10"></path></svg></sc-if>
+        </a>
+      </sc-for>
+      <a href="Afinacoes.dc.html" style="display: flex; align-items: center; justify-content: space-between; min-height: 56px; color: #FFFFFF; text-decoration: none; font-size: 18px">All tunings<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg></a>
+    </div>
+  </sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"estado":{"editor":"enum","options":["fora","confirmando","afinada","silencio"],"default":"fora"},"afinadas":{"editor":"int","min":0,"max":7,"default":1},"cents":{"editor":"range","min":-50,"max":50,"step":1,"default":-12},"modo":{"editor":"enum","options":["cordas","cromatico"],"default":"cordas"},"cordas":{"editor":"enum","options":["6","7","baixo4"],"default":"6"},"deteccao":{"editor":"enum","options":["auto","manual"],"default":"auto"},"sheet":{"editor":"boolean","default":false},"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const P = this.props;
+    const estado = P.estado ?? 'fora';
+    const chrom = (P.modo ?? 'cordas') === 'cromatico';
+    const cordas = String(P.cordas ?? '6');
+    const split = (P.layout ?? 'split') !== 'linha';
+    const destro = (P.mao ?? 'destro') === 'destro';
+    const sheet = P.sheet === true || P.sheet === 'true';
+    const manual = (P.deteccao ?? 'auto') === 'manual';
+    const confirming = !chrom && estado === 'confirmando';
+    const CFG = {
+      '6': { notes: ['E2', 'A2', 'D3', 'G3', 'B3', 'E4'], tn: 'E A D G B E', start: 1 },
+      '7': { notes: ['B1', 'E2', 'A2', 'D3', 'G3', 'B3', 'E4'], tn: 'B E A D G B E', start: 2 },
+      'baixo4': { notes: ['E1', 'A1', 'D2', 'G2'], tn: 'E A D G', start: 1 }
+    };
+    const C = CFG[cordas] || CFG['6'];
+    const n = C.notes.length;
+    const f = (v) => Math.round(v * 10) / 10;
+    const afinadas = Math.max(0, Math.min(n, parseInt(P.afinadas ?? C.start, 10)));
+    const completa = !chrom && afinadas >= n;
+    const cur = completa ? n - 1 : afinadas;
+    const silent = !chrom && !completa && estado === 'silencio';
+    const tuned = !chrom && (completa || estado === 'afinada');
+    const doneCount = completa ? n : afinadas + (tuned ? 1 : 0);
+    const prog = doneCount / n;
+    const cents = (P.cents !== undefined && P.cents !== null && P.cents !== '') ? parseFloat(P.cents) : (chrom ? 8 : (tuned ? 0 : (confirming ? 1 : -12)));
+
+    const MIDI = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+    const hzOf = (nt, c) => { const m = MIDI[nt[0]] + (parseInt(nt.slice(1), 10) + 1) * 12; return 440 * Math.pow(2, (m - 69) / 12) * Math.pow(2, c / 1200); };
+    const fmtHz = (v) => v.toFixed(1) + ' Hz';
+    const curNote = chrom ? 'A♯3' : C.notes[cur];
+    const hz = chrom ? '234.2 Hz' : fmtHz(hzOf(C.notes[cur], cents));
+
+    // ---- cor do fundo: laranja → verde conforme o progresso ----
+    const hx = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+    const mix = (a, b, t) => { const A = hx(a), B = hx(b); return '#' + A.map((v, i) => Math.round(v + (B[i] - v) * t).toString(16).padStart(2, '0')).join(''); };
+    // cor segue o desvio da corda atual: longe = vermelho/laranja, perto = âmbar, dentro de ±3 cents = verde
+    const prox = silent ? 0.35 : Math.max(0, Math.min(1, (25 - Math.abs(cents)) / 22));
+    const mix3 = (a, m, b, t) => (t < 0.5 ? mix(a, m, t * 2) : mix(m, b, (t - 0.5) * 2));
+    const plumeC = mix3('#FF5A2E', '#FFB238', '#3EE07A', prox);
+    const coreC = mix3('#D91E1E', '#F27A1A', '#0FA860', prox);
+    const side = mix('#0E4A4E', '#0B4A3A', prox);
+    const accent = mix3('#FF6A3D', '#FFC04D', '#4DF08A', prox);
+    const rise = 300 + prox * 330;
+    const B = 844, y = (k) => f(B - rise * k);
+    const plume = `M30,${B} C20,${y(0.25)} 150,${y(0.48)} 105,${y(0.68)} C70,${y(0.86)} 140,${y(1)} 195,${y(1)} C250,${y(1)} 310,${y(0.86)} 280,${y(0.68)} C245,${y(0.48)} 370,${y(0.25)} 360,${B} Z`;
+
+    // ---- mão do instrumento (fundo) ----
+    const a = Math.ceil(n / 2);
+    const bass = [], treb = [], all = [];
+    for (let i = a - 1; i >= 0; i--) bass.push(i);
+    for (let i = a; i < n; i++) treb.push(i);
+    for (let i = n - 1; i >= 0; i--) all.push(i);
+    let L, R;
+    if (split) { L = destro ? bass : treb; R = destro ? treb : bass; }
+    else { L = destro ? all : []; R = destro ? [] : all; }
+    const cx = 175, sg = destro ? 1 : -1;
+    const pitch = split ? 58 : (n > 6 ? 40 : 44);
+    const firstY = split ? 52 : 36;
+    const rows = Math.max(L.length, R.length);
+    const bh = firstY + (rows - 1) * pitch + (split ? 78 : 74);
+    const H = 360;
+    const neckW = n > 6 ? 84 : (n === 4 ? 70 : 76), nh = neckW / 2;
+    let face, postL, postR, edgeL, edgeR;
+    if (split) {
+      const hw = n > 6 ? 82 : 76;
+      face = `M${cx - nh},${bh} C${cx - nh},${bh - 26} ${cx - hw},${bh - 46} ${cx - hw},${bh - 82} L${cx - hw + 4},28 Q${cx - hw + 6},6 ${cx - 40},6 Q${cx - 16},8 ${cx},20 Q${cx + 16},8 ${cx + 40},6 Q${cx + hw - 6},6 ${cx + hw - 4},28 L${cx + hw},${bh - 82} C${cx + hw},${bh - 46} ${cx + nh},${bh - 26} ${cx + nh},${bh} Z`;
+      postL = cx - hw + 26; postR = cx + hw - 26; edgeL = cx - hw; edgeR = cx + hw;
+    } else {
+      const X = (d) => f(cx + sg * d);
+      face = `M${X(-nh)},${bh} C${X(-nh)},${bh - 22} ${X(-60)},${bh - 34} ${X(-60)},${bh - 60} L${X(-60)},28 Q${X(-60)},6 ${X(-36)},6 L${X(6)},6 C${X(44)},6 ${X(54)},30 ${X(50)},64 C${X(46)},110 ${X(30)},${bh - 90} ${X(30)},${bh - 50} C${X(30)},${bh - 24} ${X(nh)},${bh - 16} ${X(nh)},${bh} Z`;
+      postL = cx - 38; postR = cx + 38; edgeL = cx - 60; edgeR = cx + 60;
+    }
+    const truss = `M${cx - 9},${bh - 12} L${cx - 12},${bh - 34} Q${cx},${bh - 46} ${cx + 12},${bh - 34} L${cx + 9},${bh - 12} Z`;
+    const sp = (neckW - 14) / (n - 1);
+    const nutX = (k) => f(destro ? cx - nh + 7 + k * sp : cx + nh - 7 - k * sp);
+    const isDone = (k) => k < afinadas || (k === cur && tuned);
+    const pegs = [], lines = [], shafts = [];
+    const place = (idxs, left) => idxs.forEach((k, row) => {
+      const yy = firstY + row * pitch;
+      const px = left ? postL : postR;
+      const edge = left ? edgeL : edgeR;
+      const isCur = !silent && !chrom && !completa && k === cur;
+      const pc = left ? edge - 36 : edge + 36;
+      pegs.push({ cx: pc, cy: yy, fill: isCur ? 'rgba(255,255,255,0.9)' : (isDone(k) ? 'rgba(62,224,122,0.35)' : 'rgba(255,255,255,0.08)') });
+      lines.push({ x1: px, y1: yy, x2: nutX(k), y2: bh, y3: H, op: isCur ? 1 : 0.45, w: isCur ? 2.2 : 1 });
+      shafts.push({ x: left ? pc + 14 : edge - 2, y: yy - 3, w: 24 });
+    });
+    place(L, true); place(R, false);
+
+    // ---- medidor analógico ----
+    const gc = 195, gcy = 200, deg = 1.1;
+    const pt = (r, d) => { const t = d * Math.PI / 180; return [f(gc + r * Math.sin(t)), f(gcy - r * Math.cos(t))]; };
+    const gTicks = [];
+    for (let c = -50; c <= 50; c += 5) {
+      const major = c % 25 === 0;
+      const [x1, y1] = pt(major ? 150 : 158, c * deg), [x2, y2] = pt(170, c * deg);
+      gTicks.push({ x1, y1, x2, y2, w: major ? 2 : 1.2, op: c === 0 ? 1 : (major ? 0.85 : 0.45) });
+    }
+    const gLabels = [-50, -25, 0, 25, 50].map((c) => { const [x, yv] = pt(186, c * deg); return { x, y: f(yv + 4), t: c === 0 ? '0' : (c > 0 ? '+' + c : '−' + Math.abs(c)) }; });
+    const [z1x, z1y] = pt(176, -5.5), [z2x, z2y] = pt(176, 5.5);
+    const [nx1, ny1] = pt(140, cents * deg), [nx2, ny2] = pt(176, cents * deg);
+
+    const rgba = (h, a) => 'rgba(' + hx(h).join(',') + ',' + a + ')';
+    const SEL = { bg: rgba(accent, 0.32), border: rgba(accent, 0.9), shadow: 'inset 0 1px 0 rgba(255,255,255,0.5), 0 0 20px ' + rgba(accent, 0.45), weight: 600 };
+    const strings = C.notes.map((nt, k) => {
+      const isCur = !silent && !completa && k === cur;
+      const done = isDone(k);
+      const size = n > 6 ? 40 : 46;
+      const st = isCur ? SEL : { bg: done ? 'rgba(62,224,122,0.16)' : 'rgba(255,255,255,0.07)', border: done ? 'rgba(124,255,176,0.55)' : 'rgba(255,255,255,0.22)', shadow: 'inset 0 1px 0 rgba(255,255,255,0.2)', weight: 400 };
+      if (isCur && confirming) { st.bg = 'radial-gradient(closest-side, rgba(20,60,35,0.55) 82%, transparent 84%), conic-gradient(#FFFFFF 0 62%, rgba(255,255,255,0.18) 62% 100%)'; st.border = 'transparent'; }
+      return { note: nt[0], done, size: size + 'px', ...st, label: 'String ' + (n - k) + ', ' + nt + (isCur ? ', playing now' : (done ? ', in tune' : '')) };
+    });
+    const near = ['G♯', 'A', 'A♯', 'B', 'C'].map((x) => (x === 'A♯' ? { n: x, ...SEL } : { n: x, bg: 'rgba(255,255,255,0.07)', border: 'rgba(255,255,255,0.22)', shadow: 'inset 0 1px 0 rgba(255,255,255,0.2)', weight: 400 }));
+
+    // ---- régua de cents: 1 traço por cent, feixe de luz no valor exato ----
+    const X0 = 4, W = 342, xc = (c) => f(X0 + (c + 50) / 100 * W);
+    const ticks = [];
+    for (let c = -50; c <= 50; c++) {
+      const h = c === 0 ? 40 : (c % 10 === 0 ? 24 : (c % 5 === 0 ? 15 : 8));
+      ticks.push({ x: xc(c), y2: 60 + h, op: c === 0 ? 1 : (c % 10 === 0 ? 0.8 : (c % 5 === 0 ? 0.5 : 0.28)), w: c === 0 ? 1.6 : 1 });
+    }
+    const tLabels = [-40, -20, 20, 40].map((c) => ({ x: xc(c), t: (c > 0 ? '+' : '−') + Math.abs(c) }));
+    const beamC = accent;
+    const centsTxt = (cents > 0 ? '+' : (cents < 0 ? '−' : '')) + Math.abs(cents);
+
+    const ac = Math.abs(cents);
+    const dir = cents < 0 ? 'Tighten' : 'Loosen';
+    let verdict = ac <= 3 ? 'In tune' : (ac > 15 ? dir + ' more' : (ac > 6 ? dir + ' a little' : 'Almost there')), detail = '';
+    const nextNote = cur + 1 < n ? 'String ' + (n - cur - 1) + ' · ' + C.notes[cur + 1] : '';
+    if (confirming) { verdict = 'Hold it…'; detail = 'Confirming the note'; }
+    if (tuned) { verdict = 'In tune'; detail = nextNote ? 'Next: ' + nextNote : ''; }
+    if (completa) { verdict = 'All in tune'; detail = 'Ready to play'; }
+    if (silent) { verdict = 'Listening…'; detail = manual ? 'Play string ' + (n - cur) + ' · ' + C.notes[cur] : 'Play an open string near the mic'; }
+    const ordinal = 'String ' + (n - cur) + ' · ' + C.notes[cur];
+
+    return {
+      glowOp: silent ? 0.55 : 1, side, plumeC, coreC, plume,
+      isCordas: !chrom, isChrom: chrom, sheet,
+      tunName: 'Standard', tunNotes: C.tn,
+      modeHref: chrom ? 'Main.dc.html' : 'Cromatico.dc.html', modeLabel: chrom ? 'Back to strings' : 'Chromatic mode',
+      signal: silent ? 'No signal' : (chrom ? 'Fair signal' : 'Good signal'),
+      hasNote: !silent, noNote: silent,
+      note: curNote.replace(/\d/g, ''), oct: curNote.replace(/\D/g, ''),
+      hz,
+      meterLabel: silent ? 'No reading' : (Math.abs(cents) <= 3 ? 'In tune' : Math.abs(cents) + ' cents ' + (cents < 0 ? 'flat' : 'sharp')),
+      accentGlass: rgba(accent, 0.3), accentEdge: rgba(accent, 0.7),
+      ticks, tLabels, beamX: xc(cents), beamC, beamOp: silent ? 0 : 1, centsTxt,
+      zoneX: xc(-3), zoneW: f(xc(3) - xc(-3)), zoneFill: Math.abs(cents) <= 3 && !silent ? rgba(accent, 0.3) : 'rgba(255,255,255,0.08)',
+      chip: chrom ? 'Chromatic mode' : (completa ? 'All strings' : (silent ? 'No string' : ordinal)),
+      verdict, detail, showDetail: !!detail, manual, detectTxt: manual ? 'Manual' : 'Auto', detectBg: manual ? rgba(accent, 0.22) : 'rgba(255,255,255,0.1)',
+      modeShort: chrom ? 'Strings' : 'Chromatic',
+      beamW: ac <= 3 ? 4 : 2.5, numOp: ac <= 3 ? 0 : 1, checkOp: ac <= 3 && !silent ? 1 : 0, checkT: 'translate(' + xc(cents) + ',2)',
+      chromTiles: [{ k: 'Target', v: '233.1 Hz' }, { k: 'Octave', v: '3' }],
+      showListen: !chrom && !silent && !completa, listen: 'Play reference ' + C.notes[cur],
+      progW: Math.round(prog * 100) + '%', progC: mix('#FF9A5A', '#3EE07A', prog), progTxt: doneCount + ' de ' + n + ' afinadas',
+      cardTop: chrom ? '540px' : '520px',
+      strings, near,
+      hHn: H, hsHs: f(H * 1.3), face, truss, bh, nutY: bh - 2, fretY: bh + 30, neckX: cx - nh, neckW, neckH: H - bh,
+      pegs, lines, shafts,
+      favs: [
+        { name: 'Standard', notes: 'E A D G B E', on: true },
+        { name: 'Half step down', notes: 'E♭ A♭ D♭ G♭ B♭ E♭', on: false },
+        { name: 'Drop D', notes: 'D A D G B E', on: false },
+        { name: 'Open G', notes: 'D G D G B D', on: false }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>
