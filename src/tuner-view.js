@@ -1,11 +1,12 @@
 // Draws the main screen (SPEC 5.1–5.7) from the view state of strings.js.
 
-import { texts } from './strings.js?v=19';
-import { splitNote, clamp } from './music.js?v=19';
-import { bake, grain } from './bake.js?v=19';
-import { chromaticTexts } from './chromatic.js?v=19';
+import { texts } from './strings.js?v=20';
+import { splitNote, clamp } from './music.js?v=20';
+import { bake, grain } from './bake.js?v=20';
+import { chromaticTexts } from './chromatic.js?v=20';
 
 const $ = (id) => document.getElementById(id);
+const root = document.documentElement;
 const NS = 'http://www.w3.org/2000/svg';
 
 // ---- colour of the moment (SPEC 5.3) ----
@@ -153,8 +154,8 @@ export function createTunerView({ onListen, onString }) {
     const pq = Math.round(p * 20) / 20;
     const accent = mix3('#FF6A3D', '#FFC04D', '#4DF08A', pq);
     set('p', pq, () => {
-      el.screen.style.setProperty('--accent', css(accent));
-      el.screen.style.setProperty('--accent-rgb', accent.join(','));
+      root.style.setProperty('--accent', css(accent)); // on the root: the tab bar uses it too
+      root.style.setProperty('--accent-rgb', accent.join(','));
       bg.layers[1].style.opacity = Math.min(1, pq * 2);
       bg.layers[2].style.opacity = Math.max(0, (pq - 0.5) * 2);
     });

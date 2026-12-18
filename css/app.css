@@ -93,7 +93,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 
 /* ---------- Tuner (01–03, 06–09) ---------- */
 /* The screen is drawn on a 390 × 844 stage (SPEC 4.1), scaled to fit by app.js. */
-.tuner { --accent: #FF6A3D; --accent-rgb: 255,106,61; }
+:root { --accent: #FF6A3D; --accent-rgb: 255,106,61; }
 .stage {
   position: absolute;
   left: 0; top: 0;
@@ -219,19 +219,6 @@ button { font: inherit; color: inherit; cursor: pointer; }
 @keyframes tick-in { from { transform: scale(0.8); } to { transform: scale(1); } }
 @media (prefers-reduced-motion: reduce) { .string.done .tick { animation: none; } }
 
-.nav {
-  position: absolute; left: 50%; bottom: var(--nav-bottom, 24px); transform: translateX(-50%);
-  display: flex; gap: 2px; padding: 5px; border-radius: 30px;
-}
-.tab {
-  display: flex; align-items: center; height: 46px; padding: 0 20px; border-radius: 23px;
-  color: #FFFFFF; text-decoration: none; font-size: 15px; font-weight: 500; white-space: nowrap;
-}
-.tab.active {
-  background: rgba(var(--accent-rgb),0.3);
-  box-shadow: inset 0 1px 0 rgba(255,255,255,0.45), inset 0 0 0 1px rgba(var(--accent-rgb),0.7);
-}
-
 /* Parts that change while a note rings get their own small layers, so a new
    number or a ring step redraws only that part, not the whole screen. */
 .meter svg, .string, #verdict, #detail, #reading-note, #idle { will-change: transform; }
@@ -341,12 +328,6 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .star[aria-pressed="true"] svg { fill: #FFFFFF; stroke: #FFFFFF; }
 .new-link { display: flex; align-items: center; gap: 10px; min-height: 58px; padding: 0 16px; color: #FFFFFF; text-decoration: none; font-size: 18px; font-weight: 500; }
 #tn-custom:not(:empty) { margin-bottom: 0; }
-.nav-page { position: fixed; bottom: max(30px, calc(var(--safe-bottom) - 4px)); border-radius: 28px; border-color: rgba(255,255,255,0.2); box-shadow: inset 0 1px 0 rgba(255,255,255,0.22); }
-.nav-page .tab { gap: 8px; font-size: 16px; font-weight: 600; color: rgba(255,255,255,0.7); }
-.nav-page .tab.active {
-  color: #FFFFFF; background: rgba(255,255,255,0.24);
-  box-shadow: inset 0 1px 0 rgba(255,255,255,0.45), inset 0 0 0 1px rgba(255,255,255,0.3);
-}
 
 .new-body { gap: 22px; padding-top: max(56px, calc(var(--safe-top) + 9px)); padding-bottom: calc(var(--safe-bottom) + 40px); }
 .new-top { display: flex; align-items: center; justify-content: space-between; }
@@ -396,3 +377,87 @@ button { font: inherit; color: inherit; cursor: pointer; }
 }
 .grain { position: absolute; inset: 0; background-repeat: repeat; background-position: center bottom; }
 .bg.grain { z-index: -1; }
+
+/* ---------- Tab bar: one for every page (same size and place everywhere) ---------- */
+.nav {
+  position: fixed; left: 50%; bottom: var(--nav-bottom, max(14px, calc(var(--safe-bottom) - 10px)));
+  z-index: 10; transform: translateX(-50%);
+  display: flex; gap: 2px; padding: 5px; border-radius: 28px;
+  transition: opacity 200ms ease-out, transform 200ms ease-out;
+}
+.nav.away, body.sheet-open .nav { opacity: 0; pointer-events: none; transform: translate(-50%, 12px); }
+.tab {
+  position: relative; z-index: 1;
+  display: flex; align-items: center; gap: 8px; height: 46px; padding: 0 20px; border-radius: 23px;
+  color: rgba(255,255,255,0.7); text-decoration: none; font-size: 16px; font-weight: 600; white-space: nowrap;
+  transition: color 250ms ease-out, transform 120ms ease-out;
+}
+.tab.active { color: #FFFFFF; }
+.nav-pill {
+  /* the highlight slides between the tabs */
+  position: absolute; left: 5px; top: 5px; height: 46px; width: 0; border-radius: 23px;
+  background: rgba(255,255,255,0.24);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.45), inset 0 0 0 1px rgba(255,255,255,0.3);
+  transition: transform 320ms cubic-bezier(0.3, 0.7, 0.2, 1), width 320ms cubic-bezier(0.3, 0.7, 0.2, 1), background-color 400ms ease-out, box-shadow 400ms ease-out;
+}
+.nav.on-tuner .nav-pill {
+  /* on the tuner the highlight takes the colour of the moment (design 01) */
+  background: rgba(var(--accent-rgb),0.3);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.45), inset 0 0 0 1px rgba(var(--accent-rgb),0.7);
+}
+
+/* ---------- Segmented controls: sliding highlight ---------- */
+.seg { position: relative; }
+.seg button { position: relative; z-index: 1; transition: color 250ms ease-out; }
+.seg button[aria-pressed="true"] { background: transparent; box-shadow: none; }
+.seg-pill {
+  position: absolute; top: 3px; left: 3px; height: 38px; border-radius: 8px;
+  width: calc((100% - 6px - (var(--n, 2) - 1) * 2px) / var(--n, 2));
+  transform: translateX(calc(var(--i, 0) * (100% + 2px)));
+  background: rgba(255,255,255,0.24);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.45), inset 0 0 0 1px rgba(255,255,255,0.3);
+  transition: transform 300ms cubic-bezier(0.3, 0.7, 0.2, 1);
+}
+
+/* ---------- Touch feedback: a small press, colours that fade ---------- */
+.pill, .tab, .string, .listen, .round, .star, .switch, .text-btn, .new-save, .new-cancel,
+.btn-glass-strong, .fav, .tpick, .new-link, .sheet-all, .seg button {
+  transition-property: transform, background-color, border-color, color, box-shadow, opacity;
+  transition-duration: 120ms, 250ms, 250ms, 250ms, 250ms, 150ms;
+  transition-timing-function: ease-out;
+}
+.pill:active, .tab:active, .string:active, .listen:active, .round:active:not(:disabled),
+.switch:active, .btn-glass-strong:active:not(:disabled), .new-link:active, .seg button:active {
+  transform: scale(0.95);
+}
+.star:active, .text-btn:active, .new-save:active, .new-cancel:active { transform: scale(0.88); }
+.fav:active, .tpick:active, .sheet-all:active { opacity: 0.6; }
+.star svg { transition: fill 200ms ease-out, stroke 200ms ease-out; }
+.string .tick { transition: none; }
+
+/* ---------- Page changes ---------- */
+.screen.enter-right, .screen.enter-left, .screen.enter-up, .screen.enter-fade { animation: page-fade 280ms ease-out both; }
+/* only the content slides; the background just fades in */
+.enter-right > :not(.bg) { animation: page-from-right 320ms cubic-bezier(0.3, 0.7, 0.2, 1) both; }
+.enter-left > :not(.bg) { animation: page-from-left 320ms cubic-bezier(0.3, 0.7, 0.2, 1) both; }
+.enter-up > :not(.bg) { animation: page-from-below 340ms cubic-bezier(0.3, 0.7, 0.2, 1) both; }
+@keyframes page-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes page-from-right { from { translate: 28px 0; } to { translate: 0 0; } }
+@keyframes page-from-left { from { translate: -28px 0; } to { translate: 0 0; } }
+@keyframes page-from-below { from { translate: 0 48px; } to { translate: 0 0; } }
+
+/* ---------- Favorites sheet: also slides down when it closes ---------- */
+.sheet .sheet-close { animation: fade-in 220ms ease-out both; }
+.sheet.closing .sheet-close { animation: fade-out 200ms ease-in both; }
+.sheet.closing .sheet-panel { animation: sheet-out 200ms ease-in both; }
+@keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes fade-out { from { opacity: 1; } to { opacity: 0; } }
+@keyframes sheet-out { from { transform: none; opacity: 1; } to { transform: translateY(60px); opacity: 0; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .nav, .tab, .nav-pill, .seg-pill, .seg button, .star svg,
+  .pill, .string, .listen, .round, .switch, .switch span, .fav, .tpick { transition: none !important; }
+  .screen, .screen > *, .sheet *, .sheet-panel { animation: none !important; }
+  .pill:active, .tab:active, .string:active, .listen:active, .round:active, .switch:active, .btn-glass-strong:active,
+  .new-link:active, .seg button:active, .star:active, .text-btn:active, .new-save:active, .new-cancel:active { transform: none !important; }
+}

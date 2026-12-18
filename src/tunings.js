@@ -1,7 +1,7 @@
 // Tunings of SPEC section 9 (thickest string first; the octaves set the target
 // frequencies) and the settings kept in localStorage (SPEC 3).
 
-import { parseNote, midiToName, splitNote, A4_DEFAULT, A4_MIN, A4_MAX } from './music.js?v=19';
+import { parseNote, midiToName, splitNote, A4_DEFAULT, A4_MIN, A4_MAX } from './music.js?v=20';
 
 export const INSTRUMENTS = {
   guitar: { label: 'Guitar', strings: [6, 7, 8] },

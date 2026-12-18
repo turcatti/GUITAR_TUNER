@@ -1,7 +1,7 @@
 // Chromatic mode (SPEC 5.8): any note, measured against the nearest one. No DOM.
 
-import { freqToMidiFloat, midiToFreq, midiToName, cents as centsOf, A4_DEFAULT } from './music.js?v=19';
-import { IN_TUNE, SMOOTH_MS, MIN_STEP } from './strings.js?v=19';
+import { freqToMidiFloat, midiToFreq, midiToName, cents as centsOf, A4_DEFAULT } from './music.js?v=20';
+import { IN_TUNE, SMOOTH_MS, MIN_STEP } from './strings.js?v=20';
 
 export const NOTE_HYST = 10; // keep the shown note until the reading is this many cents past the half-way point
 

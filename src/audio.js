@@ -1,9 +1,9 @@
 // Microphone capture and the detection loop.
-import { createInputStream } from './pitch.js?v=19';
-import { createHarmonicDetector } from './harmonic.js?v=19';
+import { createInputStream } from './pitch.js?v=20';
+import { createHarmonicDetector } from './harmonic.js?v=20';
 
-const WORKLET_URL = new URL('./capture-worklet.js', import.meta.url).pathname + '?v=19';
-const WORKER_URL = new URL('./detect-worker.js', import.meta.url).pathname + '?v=19';
+const WORKLET_URL = new URL('./capture-worklet.js', import.meta.url).pathname + '?v=20';
+const WORKER_URL = new URL('./detect-worker.js', import.meta.url).pathname + '?v=20';
 
 export const WINDOW = 8192; // ~170 ms at 48 kHz
 const DETECT_EVERY_MS = 33; // ~30 readings per second is plenty for the display

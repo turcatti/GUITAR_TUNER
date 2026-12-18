@@ -1,13 +1,13 @@
 // Bump ?v= on every deploy until the service worker (Etapa 6) handles caching: index.html, src/app.js, src/audio.js.
-export const VERSION = 19;
-import { primeAudio, openMic, startLoop, stopLoop, micPermission, debugInfo, recordRaw, playReference } from './audio.js?v=19';
-import { nearestNote, parseNote, midiToFreq } from './music.js?v=19';
-import { createStringTuner } from './strings.js?v=19';
-import { createTunerView } from './tuner-view.js?v=19';
-import { createReadingGate, CONFIDENT, MIN_SCORE, KEEP } from './gate.js?v=19';
-import { createChromaticTuner } from './chromatic.js?v=19';
-import { createPages } from './pages.js?v=19';
-import { INSTRUMENTS, loadSettings, saveSettings, currentTuning, favorites, shortNotes } from './tunings.js?v=19';
+export const VERSION = 20;
+import { primeAudio, openMic, startLoop, stopLoop, micPermission, debugInfo, recordRaw, playReference } from './audio.js?v=20';
+import { nearestNote, parseNote, midiToFreq } from './music.js?v=20';
+import { createStringTuner } from './strings.js?v=20';
+import { createTunerView } from './tuner-view.js?v=20';
+import { createReadingGate, CONFIDENT, MIN_SCORE, KEEP } from './gate.js?v=20';
+import { createChromaticTuner } from './chromatic.js?v=20';
+import { createPages } from './pages.js?v=20';
+import { INSTRUMENTS, loadSettings, saveSettings, currentTuning, favorites, shortNotes } from './tunings.js?v=20';
 
 const $ = (id) => document.getElementById(id);
 const GRANTED_KEY = 'tuner.micGranted';
@@ -90,9 +90,19 @@ function openSheet() {
     list.appendChild(b);
   }
   $('sheet-sub').textContent = instLabel();
+  $('sheet').classList.remove('closing');
   $('sheet').hidden = false;
+  document.body.classList.add('sheet-open');
 }
-function closeSheet() { $('sheet').hidden = true; }
+function closeSheet() {
+  const el = $('sheet');
+  document.body.classList.remove('sheet-open');
+  if (el.hidden || el.classList.contains('closing')) return;
+  if (REDUCED.matches) { el.hidden = true; return; }
+  el.classList.add('closing'); // slide down, then hide
+  setTimeout(() => { el.hidden = true; el.classList.remove('closing'); }, 220);
+}
+const REDUCED = matchMedia('(prefers-reduced-motion: reduce)');
 $('tuning-pill').addEventListener('click', openSheet);
 $('sheet').querySelector('.sheet-close').addEventListener('click', closeSheet);
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeSheet(); });
@@ -110,7 +120,7 @@ let micReady = false;
 function route() {
   const h = location.hash.slice(1);
   const page = h === 'tunings' || h === 'new' ? h : 'tuner';
-  closeSheet();
+  if (page !== 'tuner') { $('sheet').hidden = true; document.body.classList.remove('sheet-open'); }
   if (page === 'tuner') {
     if (!micReady) return;
     show('tuner');
@@ -128,11 +138,54 @@ function route() {
 window.addEventListener('hashchange', route);
 
 // ---------- screens ----------
+// Page changes: the new page fades in and slides a little from the side it lies on
+// (Tuner on the left, Tunings on the right, New tuning from below). The tab bar
+// stays put; its highlight slides to the new tab.
+const ORDER = { tuner: 0, tunings: 1 };
+let current = null;
 function show(id) {
-  for (const s of document.querySelectorAll('.screen')) s.hidden = s.id !== id;
+  const from = current;
+  current = id;
+  for (const s of document.querySelectorAll('.screen')) {
+    const on = s.id === id;
+    if (s.hidden === !on) continue;
+    s.hidden = !on;
+    s.classList.remove('enter-left', 'enter-right', 'enter-up', 'enter-fade');
+    if (!on || !from || REDUCED.matches) continue;
+    const dir = id === 'new' ? 'up'
+      : from === 'new' ? 'fade'
+        : (ORDER[id] ?? 0) > (ORDER[from] ?? 0) ? 'right' : 'left';
+    void s.offsetWidth; // restart the animation
+    s.classList.add(`enter-${dir}`);
+  }
+  updateNav(id);
 }
 
+const nav = $('nav');
+const navPill = nav.querySelector('.nav-pill');
+function updateNav(id) {
+  const onNav = id === 'tuner' || id === 'tunings';
+  nav.hidden = false;
+  nav.classList.toggle('away', !onNav);
+  nav.classList.toggle('on-tuner', id === 'tuner');
+  if (!onNav) return;
+  for (const t of nav.querySelectorAll('.tab')) {
+    const on = t.dataset.page === id;
+    t.classList.toggle('active', on);
+    if (on) {
+      t.setAttribute('aria-current', 'page');
+      navPill.style.width = `${t.offsetWidth}px`;
+      navPill.style.transform = `translate3d(${t.offsetLeft - 5}px,0,0)`;
+    } else t.removeAttribute('aria-current');
+  }
+}
+// the browser may still be loading the font when the bar is first laid out
+document.fonts && document.fonts.ready.then(() => current && updateNav(current));
+// :active styles on iPhone need a touch listener
+document.addEventListener('touchstart', () => {}, { passive: true });
+
 function showPermission(blocked) {
+  nav.hidden = true;
   const el = $('perm');
   el.classList.toggle('blocked', blocked);
   el.querySelector('.mic-slash').style.display = blocked ? '' : 'none';
@@ -152,6 +205,9 @@ function showPermission(blocked) {
 function showTuner() {
   micReady = true;
   route();
+  // draw the Tunings background ahead, while idle, so the first visit slides smoothly
+  const idle = window.requestIdleCallback || ((f) => setTimeout(f, 1500));
+  setTimeout(() => idle(() => bakePages(), { timeout: 3000 }), 1200);
 }
 
 // ---------- permission flow ----------
@@ -201,7 +257,7 @@ const L = {
   topGap: 9, // below the clock (design: 56 with a 47-point status bar)
   topMin: 14, // when the page starts below the clock (Safari)
   barH: 48, // top bar height
-  navH: 58, navGapToHome: -10, navMin: 14, // tab bar: 24 above the edge with a 34-point home bar
+  navH: 58, navGapToHome: -10, navMin: 14, // tab bar (CSS pixels, never scaled): 24 above the edge with a 34-point home bar
   cardToNav: 242, // card top to tab bar top
   readingH: 186, meterH: 150, // note block and ruler
   gapA: 28, gapB: 52, // top bar → note, ruler → card
@@ -224,8 +280,8 @@ function fitStage() {
   let lay;
   for (let i = 0; i < 2; i++) {
     const H = h / k, top = st > 0 ? st / k + L.topGap : L.topMin;
-    const navBottom = Math.max(L.navMin, sb / k + L.navGapToHome);
-    const cardTop = H - navBottom - L.navH - L.cardToNav;
+    const navBottom = Math.max(L.navMin, sb + L.navGapToHome); // CSS pixels: the tab bar is the same on every page
+    const cardTop = H - (navBottom + L.navH) / k - L.cardToNav;
     const room = cardTop - (top + L.barH); // for the gaps, the note block and the ruler
     const natural = L.gapA + L.gapB + L.readingH + L.meterH;
     let f = 1, rs = 1;
@@ -253,7 +309,7 @@ function fitStage() {
   set('--y-reading', reading);
   set('--y-meter', reading + readingH);
   set('--y-card', cardTop);
-  set('--nav-bottom', navBottom);
+  document.documentElement.style.setProperty('--nav-bottom', `${navBottom}px`);
   stage.style.setProperty('--reading-scale', rs.toFixed(3));
 }
 window.addEventListener('resize', fitStage);

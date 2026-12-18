@@ -1,27 +1,41 @@
 // Tunings tab (SPEC 7.3, screen 13) and New tuning (SPEC 7.4, screen 14).
 
-import { parseNote, midiToFreq, midiToName, A4_MIN, A4_MAX } from './music.js?v=19';
+import { parseNote, midiToFreq, midiToName, A4_MIN, A4_MAX } from './music.js?v=20';
 import {
   INSTRUMENTS, tuningsFor, currentTuning, favoriteIds, toggleFavorite, standardNotes,
   shortNotes, NEW_DOWN, NEW_UP, midiNotes,
-} from './tunings.js?v=19';
-import { bake, grain } from './bake.js?v=19';
+} from './tunings.js?v=20';
+import { bake, grain } from './bake.js?v=20';
 
 const $ = (id) => document.getElementById(id);
 const CHECK = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#32D74B" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg>';
 const STAR = '<svg width="20" height="20" viewBox="0 0 24 24" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"/></svg>';
 
-/** Segmented control (SPEC 7.3): options [[value, label]]. */
+/** Segmented control (SPEC 7.3): options [[value, label]]. The highlight is one element that slides. */
 function segment(host, options, value, pick) {
-  host.textContent = '';
-  for (const [v, label] of options) {
+  let pill = host.querySelector('.seg-pill');
+  if (!pill) {
+    host.textContent = '';
+    pill = document.createElement('span'); pill.className = 'seg-pill'; pill.setAttribute('aria-hidden', 'true');
+    host.appendChild(pill);
+  }
+  for (const b of host.querySelectorAll('button')) b.remove(); // keep the highlight attached, or its slide stops
+  options.forEach(([v, label], i) => {
     const b = document.createElement('button');
     b.type = 'button';
     b.textContent = label;
     b.setAttribute('aria-pressed', String(v === value));
-    b.addEventListener('click', () => { if (v !== value) pick(v); });
+    b.addEventListener('click', () => {
+      if (v === value) return;
+      // slide at once; the page is redrawn after the change
+      host.style.setProperty('--i', i);
+      for (const x of host.querySelectorAll('button')) x.setAttribute('aria-pressed', String(x === b));
+      pick(v);
+    });
     host.appendChild(b);
-  }
+  });
+  host.style.setProperty('--n', options.length);
+  host.style.setProperty('--i', Math.max(0, options.findIndex(([v]) => v === value)));
 }
 
 /** − / + buttons that repeat while held (A4 has 52 steps). */
