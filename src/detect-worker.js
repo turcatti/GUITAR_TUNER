@@ -1,7 +1,7 @@
 // Runs the pitch detector off the main thread, so drawing never waits for it.
 // Receives microphone blocks, answers with a reading every ~33 ms of audio.
-import { createInputStream } from './pitch.js?v=12';
-import { createHarmonicDetector } from './harmonic.js?v=12';
+import { createInputStream } from './pitch.js?v=13';
+import { createHarmonicDetector } from './harmonic.js?v=13';
 
 const DETECT_EVERY_S = 0.033;
 let input = null, detector = null, every = 0, since = 0;

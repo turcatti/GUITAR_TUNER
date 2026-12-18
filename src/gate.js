@@ -4,7 +4,7 @@
 // 0.80–0.94 with score 6–12; room noise reaches confidence 0.80 but score
 // ≤ 3.6, and the octave-up reading at the end of a pluck scores ≤ 4.1.
 
-import { nearestNote, cents, A4_DEFAULT } from './music.js?v=12';
+import { nearestNote, cents, A4_DEFAULT } from './music.js?v=13';
 
 export const CONFIDENT = 0.7; // to start showing a note…
 export const MIN_SCORE = 5; // …with harmonics this far above the noise

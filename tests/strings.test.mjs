@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createStringTuner, texts, CONFIRM_MS, ADVANCE_MS, ATTACK_MS } from '../src/strings.js';
+import { createStringTuner, texts, CONFIRM_MS, ATTACK_MS } from '../src/strings.js';
 
 const STD = ['E2', 'A2', 'D3', 'G3', 'B3', 'E4'];
 const F = { E2: 82.4069, A2: 110, D3: 146.8324, G3: 195.9977, B3: 246.9417, E4: 329.6276 };
@@ -53,13 +53,45 @@ test('after the attack, a note held in tune for 0.8 s confirms the string, then 
   const tx = texts(STD, v);
   assert.equal(tx.verdict, 'In tune');
   assert.equal(tx.detail, 'Next: String 5 · A2');
-  // the E string keeps ringing: after 0.6 s the tuner moves to A and ignores the rest of that note
-  [v, t] = play(tu, F.E2, t, ADVANCE_MS + 100, () => 0, false);
+  // the E string keeps ringing: the tuner keeps reading it, live
+  [v, t] = play(tu, F.E2, t, 1500, () => -1, false);
+  assert.equal(v.cur, 0);
+  assert.equal(v.silent, false);
+  assert.equal(texts(STD, v).verdict, 'In tune');
+  // the note ends: Auto moves to A
+  [v, t] = silence(tu, t, 100);
   assert.equal(v.cur, 1);
   assert.equal(v.silent, true);
   // a new pluck of A is read against A
   [v, t] = play(tu, F.A2, t + 300, 100, () => -12);
   assert.equal(v.cur, 1);
+  assert.equal(texts(STD, v).verdict, 'Tighten a little');
+});
+
+test('after a tick, playing the next string moves to it at once', () => {
+  const tu = createStringTuner({ notes: STD });
+  let [v, t] = play(tu, F.E2, 0, ATTACK_MS + CONFIRM_MS + 200);
+  assert.equal(v.done[0], true);
+  [v, t] = play(tu, F.A2, t, 100, () => -8);
+  assert.equal(v.cur, 1);
+  assert.equal(texts(STD, v).verdict, 'Tighten a little');
+});
+
+test('a ticked string re-checked out of tune shows directions and loses its tick only if it stays out', () => {
+  const tu = createStringTuner({ notes: STD });
+  let [v, t] = play(tu, F.E2, 0, ATTACK_MS + CONFIRM_MS + 200);
+  assert.equal(v.done[0], true);
+  [v, t] = silence(tu, t, 100);
+  // plucked again 4 cents flat: directions, tick kept
+  [v, t] = play(tu, F.E2, t + 300, 2000, () => -4);
+  assert.equal(v.cur, 0);
+  assert.equal(texts(STD, v).verdict, 'Almost there');
+  assert.equal(v.done[0], true);
+  // plucked again 10 cents flat: the tick goes after 0.8 s
+  [v, t] = play(tu, F.E2, t + 300, ATTACK_MS + 400, () => -10);
+  assert.equal(v.done[0], true);
+  [v, t] = play(tu, F.E2, t, 700, () => -10, false);
+  assert.equal(v.done[0], false);
   assert.equal(texts(STD, v).verdict, 'Tighten a little');
 });
 

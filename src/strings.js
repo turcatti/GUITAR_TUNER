@@ -1,17 +1,21 @@
 // String-mode logic for the main screen (SPEC 5.5, 5.6 and 6), kept free of DOM
 // so it can be tested with plain numbers.
 
-import { parseNote, midiToFreq, cents as centsOf, A4_DEFAULT } from './music.js?v=12';
+import { parseNote, midiToFreq, cents as centsOf, A4_DEFAULT } from './music.js?v=13';
 
 export const IN_TUNE = 3; // ± cents
 export const CONFIRM_MS = 800; // inside ±3 this long → string confirmed
-export const ADVANCE_MS = 600; // then move to the next string (Auto)
+export const RECHECK_OUT = 5; // a ticked string that settles beyond ± this…
 export const SWITCH_MARGIN = 50; // another string must be this many cents closer…
 export const SWITCH_MS = 150; // …for this long before Auto switches to it
 export const SMOOTH_MS = 120; // display smoothing time constant
 export const MIN_STEP = 0.5; // ignore changes smaller than this (cents)
 export const ATTACK_MS = 200; // a string sounds a little sharp right after the pluck: no confirming yet
+export const EVIDENCE_FROM = 0.5; // readings weaker than this move the ruler but never count towards a tick
 export const MIN_EVIDENCE = 3; // confirming needs this much reading weight (≈ 3 confident readings) inside ±3
+// …for CONFIRM_MS, with MIN_EVIDENCE, loses its tick. After a tick the tuner keeps
+// listening to that string while it rings; it moves on when the note ends or
+// another string is played.
 
 /**
  * notes: thickest string first, e.g. ['E2','A2','D3','G3','B3','E4'].
@@ -33,8 +37,10 @@ export function createStringTuner({ notes, a4 = A4_DEFAULT }) {
     confirmStart: null,
     evW: 0, // weight of the readings since confirmStart…
     evSum: 0, // …and their weighted sum of cents
-    confirmedAt: null,
-    lock: false, // ignore the rest of the note that confirmed the previous string
+    advance: false, // a string was just ticked: move on when its note ends
+    outStart: null, // a ticked string is reading out of tune since…
+    outW: 0,
+    outSum: 0,
     cand: -1,
     candSince: 0,
     freq: 0,
@@ -53,30 +59,23 @@ export function createStringTuner({ notes, a4 = A4_DEFAULT }) {
     s.cur = i;
     s.smooth = null;
     s.confirmStart = null;
-    s.confirmedAt = null;
+    s.outStart = null;
+    s.advance = false;
     s.cand = -1;
   }
 
   function update(input, now) {
-    // Auto-advance 0.6 s after a confirmation, whatever the sound is doing.
-    if (s.confirmedAt !== null && now - s.confirmedAt >= ADVANCE_MS) {
+    // The ticked string has stopped ringing: go to the next one (Auto).
+    if (!input && s.advance) {
       const next = nextUndone(s.cur);
-      s.confirmedAt = null;
-      if (next >= 0) {
-        select(next);
-        s.lock = input !== null; // the confirmed string may still be ringing
-      }
+      s.advance = false;
+      if (next >= 0) select(next);
     }
-
-    if (input && s.lock) {
-      if (input.fresh) s.lock = false;
-      else input = undefined; // still the old note: show nothing, keep the lock
-    }
-    if (input === null) s.lock = false; // the old note is over
 
     if (!input) {
       s.smooth = null;
       s.confirmStart = null;
+      s.outStart = null;
       s.cand = -1;
       s.lastT = now;
       return view(true, now);
@@ -105,19 +104,34 @@ export function createStringTuner({ notes, a4 = A4_DEFAULT }) {
     }
     s.lastT = now;
 
+    const settled = now - s.noteAt >= ATTACK_MS;
     if (!s.done[s.cur]) {
-      if (Math.abs(s.smooth) <= IN_TUNE && now - s.noteAt >= ATTACK_MS) {
+      if (Math.abs(s.smooth) <= IN_TUNE && settled) {
         if (s.confirmStart === null) { s.confirmStart = now; s.evW = 0; s.evSum = 0; }
-        s.evW += weight;
-        s.evSum += weight * raw;
+        const ew = weight >= EVIDENCE_FROM ? weight : 0;
+        s.evW += ew;
+        s.evSum += ew * raw;
         if (now - s.confirmStart >= CONFIRM_MS && s.evW >= MIN_EVIDENCE && Math.abs(s.evSum / s.evW) <= IN_TUNE) {
           s.done[s.cur] = true;
-          s.confirmedAt = now;
+          s.advance = true;
           s.confirmStart = null;
         }
       } else {
         s.confirmStart = null;
       }
+    } else if (Math.abs(s.smooth) > RECHECK_OUT && settled) {
+      // re-checking a ticked string: take the tick away only if it stays out of tune
+      if (s.outStart === null) { s.outStart = now; s.outW = 0; s.outSum = 0; }
+      const ew = weight >= EVIDENCE_FROM ? weight : 0;
+      s.outW += ew;
+      s.outSum += ew * raw;
+      if (now - s.outStart >= CONFIRM_MS && s.outW >= MIN_EVIDENCE && Math.abs(s.outSum / s.outW) > RECHECK_OUT) {
+        s.done[s.cur] = false;
+        s.advance = false;
+        s.outStart = null;
+      }
+    } else {
+      s.outStart = null;
     }
     return view(false, now);
   }
@@ -145,7 +159,7 @@ export function createStringTuner({ notes, a4 = A4_DEFAULT }) {
     notes,
     update,
     setA4(v) { a4 = v; targets = midis.map((m) => midiToFreq(m, a4)); },
-    reset() { s.done.fill(false); select(0); s.lock = false; },
+    reset() { s.done.fill(false); select(0); },
   };
 }
 
