@@ -167,7 +167,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
   text-shadow: 0 1px 14px rgba(0,0,0,0.3);
   display: flex; flex-direction: column; gap: 10px;
 }
-.card-top { display: flex; align-items: center; justify-content: space-between; min-height: 44px; }
+.card-top { display: flex; align-items: center; justify-content: space-between; }
 .chips { display: flex; gap: 6px; }
 .chip {
   display: flex; align-items: center; gap: 5px;
