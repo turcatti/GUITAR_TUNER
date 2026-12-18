@@ -1,7 +1,7 @@
 // String-mode logic for the main screen (SPEC 5.5, 5.6 and 6), kept free of DOM
 // so it can be tested with plain numbers.
 
-import { parseNote, midiToFreq, cents as centsOf, A4_DEFAULT } from './music.js?v=13';
+import { parseNote, midiToFreq, cents as centsOf, A4_DEFAULT } from './music.js?v=14';
 
 export const IN_TUNE = 3; // ± cents
 export const CONFIRM_MS = 800; // inside ±3 this long → string confirmed
@@ -10,7 +10,7 @@ export const SWITCH_MARGIN = 50; // another string must be this many cents close
 export const SWITCH_MS = 150; // …for this long before Auto switches to it
 export const SMOOTH_MS = 120; // display smoothing time constant
 export const MIN_STEP = 0.5; // ignore changes smaller than this (cents)
-export const ATTACK_MS = 200; // a string sounds a little sharp right after the pluck: no confirming yet
+export const ATTACK_MS = 0; // the gate shows a note only once it has settled (≥ 200 ms after the pluck), past the sharp start
 export const EVIDENCE_FROM = 0.5; // readings weaker than this move the ruler but never count towards a tick
 export const MIN_EVIDENCE = 3; // confirming needs this much reading weight (≈ 3 confident readings) inside ±3
 // …for CONFIRM_MS, with MIN_EVIDENCE, loses its tick. After a tick the tuner keeps

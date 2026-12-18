@@ -1,10 +1,10 @@
 // Bump ?v= on every deploy until the service worker (Etapa 6) handles caching: index.html, src/app.js, src/audio.js.
-export const VERSION = 13;
-import { primeAudio, openMic, startLoop, micPermission, debugInfo, recordRaw, playReference } from './audio.js?v=13';
-import { nearestNote, A4_DEFAULT, parseNote, midiToFreq } from './music.js?v=13';
-import { createStringTuner } from './strings.js?v=13';
-import { createTunerView } from './tuner-view.js?v=13';
-import { createReadingGate, CONFIDENT, MIN_SCORE, KEEP } from './gate.js?v=13';
+export const VERSION = 14;
+import { primeAudio, openMic, startLoop, micPermission, debugInfo, recordRaw, playReference } from './audio.js?v=14';
+import { nearestNote, A4_DEFAULT, parseNote, midiToFreq } from './music.js?v=14';
+import { createStringTuner } from './strings.js?v=14';
+import { createTunerView } from './tuner-view.js?v=14';
+import { createReadingGate, CONFIDENT, MIN_SCORE, KEEP } from './gate.js?v=14';
 
 const $ = (id) => document.getElementById(id);
 const GRANTED_KEY = 'tuner.micGranted';

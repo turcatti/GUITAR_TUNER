@@ -153,10 +153,41 @@ test('gate: the same reading seen on several frames counts once', async () => {
   const r = { freq: 146.8, confidence: 0.45, score: 8, rms: 0.01, db: -40 };
   for (let k = 0; k < 6; k++) assert.equal(g.step(r, k * 16).input, null, `frame ${k}`);
   let res;
-  for (let k = 0; k < 3; k++) res = g.step({ ...r, freq: 146.8 + k * 0.05 }, 100 + k * 33);
-  assert.ok(res.input, 'three different steady readings are accepted');
+  for (let k = 0; k < 9; k++) res = g.step({ ...r, freq: 146.8 + k * 0.01 }, 100 + k * 33);
+  assert.ok(res.input, 'different steady readings are accepted once settled');
   const rep = { ...r, freq: 146.9 };
-  const a = g.step(rep, 210), b = g.step(rep, 226);
+  const a = g.step(rep, 410), b = g.step(rep, 426);
   assert.equal(b.input.weight, 0, 'a repeated reading carries no weight');
   assert.equal(b.input.fresh, false);
+});
+
+test('gate: speech-like gliding pitch is not shown, a steady string is (after ~200 ms)', async () => {
+  const { createReadingGate } = await import('../src/gate.js');
+  const g = createReadingGate({ maxStableHz: 500 });
+  const rd = (freq) => ({ freq, confidence: 0.95, score: 12, db: -40 });
+  // a syllable sliding 250 cents/s for 400 ms
+  for (let k = 0; k < 12; k++) {
+    assert.equal(g.step(rd(120 * 2 ** (-(k * 33) * 0.25 / 1200)), k * 33).input, null, `voice frame ${k}`);
+  }
+  // a string: nothing for the first readings, then shown, fresh once
+  let t = 1000, first = null;
+  for (let k = 0; k < 10; k++, t += 33) {
+    const out = g.step(rd(110 * (1 + (k % 2 ? 0.001 : -0.001))), t).input;
+    if (out && first === null) { first = k; assert.equal(out.fresh, true); }
+  }
+  assert.ok(first !== null && first * 33 >= 200 && first * 33 <= 260, `shown after ${first * 33} ms`);
+});
+
+test('gate: a shown note follows a peg being turned (up to ~1 semitone a second)', async () => {
+  const { createReadingGate } = await import('../src/gate.js');
+  const g = createReadingGate({ maxStableHz: 500 });
+  const rd = (freq) => ({ freq, confidence: 0.95, score: 12, db: -40 });
+  let t = 0, out;
+  for (let k = 0; k < 10; k++, t += 33) out = g.step(rd(110), t).input;
+  assert.ok(out);
+  // then the pitch rises 80 cents/s for 1 s: stays shown, never a new note
+  for (let k = 1; k <= 30; k++, t += 33) {
+    out = g.step(rd(110 * 2 ** (k * 33 * 0.08 / 1200)), t).input;
+    assert.ok(out && !out.fresh && out.weight > 0, `frame ${k}`);
+  }
 });
