@@ -10,7 +10,7 @@
 <meta name="apple-mobile-web-app-title" content="Tuner">
 <title>Tuner</title>
 <link rel="preload" href="fonts/outfit-latin.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="css/app.css?v=15">
+<link rel="stylesheet" href="css/app.css?v=16">
 </head>
 <body>
 
@@ -59,13 +59,11 @@
   <!-- background, static layer: top shade, shade behind the ruler, grain (never changes) -->
   <svg class="bg bg-static" viewBox="0 0 390 844" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
     <defs>
-      <filter id="t-soft2" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="38"/></filter>
       <filter id="t-grain"><feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" stitchTiles="stitch"/><feColorMatrix values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0.5 0 0 0 -0.12"/></filter>
       <linearGradient id="t-top" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#05080A" stop-opacity="1"/><stop offset="0.42" stop-color="#05080A" stop-opacity="0.15"/><stop offset="1" stop-color="#05080A" stop-opacity="0"/></linearGradient>
     </defs>
     <rect x="-400" y="0" width="1190" height="844" fill="url(#t-top)"/>
     <rect x="-400" y="-400" width="1190" height="400" fill="#05080A"/>
-    <ellipse cx="195" cy="392" rx="230" ry="80" fill="#05080A" opacity="0.5" filter="url(#t-soft2)"/>
     <rect x="-400" y="-400" width="1190" height="1644" filter="url(#t-grain)" opacity="0.55"/>
   </svg>
 
@@ -91,6 +89,7 @@
     </div>
 
     <div id="meter" class="meter" role="img" aria-label="No reading">
+      <div class="meter-shade" aria-hidden="true"></div>
       <svg width="350" height="130" viewBox="0 0 350 130" aria-hidden="true">
         <rect id="zone" y="40" height="64" rx="4" fill="rgba(255,255,255,0.08)"/>
         <g id="ticks"></g>
@@ -126,6 +125,6 @@
   </div>
 </section>
 
-<script type="module" src="src/app.js?v=15"></script>
+<script type="module" src="src/app.js?v=16"></script>
 </body>
 </html>

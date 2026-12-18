@@ -108,7 +108,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
   -webkit-backdrop-filter: blur(24px) saturate(180%);
 }
 .topbar {
-  position: absolute; left: 20px; right: 20px; top: 56px;
+  position: absolute; left: 20px; right: 20px; top: var(--y-top, 56px);
   display: flex; align-items: center; justify-content: space-between; gap: 8px;
 }
 .pill {
@@ -121,19 +121,25 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .pill.mode { gap: 6px; padding: 0 14px; font-size: 14px; font-weight: 500; }
 
 .reading {
-  position: absolute; left: 0; right: 0; top: 132px;
+  position: absolute; left: 0; right: 0; top: var(--y-reading, 132px);
   display: flex; flex-direction: column; align-items: center;
   text-shadow: 0 2px 24px rgba(0,0,0,0.25);
 }
 #reading-note { display: flex; flex-direction: column; align-items: center; }
 .note-row { display: flex; align-items: flex-start; }
-.note { font-size: 136px; font-weight: 200; line-height: 1; letter-spacing: -4px; }
-.octave { font-size: 30px; font-weight: 300; margin: 16px 0 0 4px; opacity: 0.85; }
+.note { font-size: calc(136px * var(--reading-scale, 1)); font-weight: 200; line-height: 1; letter-spacing: calc(-4px * var(--reading-scale, 1)); }
+.octave { font-size: calc(30px * var(--reading-scale, 1)); font-weight: 300; margin: calc(16px * var(--reading-scale, 1)) 0 0 4px; opacity: 0.85; }
 .freq { font-size: 15px; font-weight: 400; opacity: 0.85; font-variant-numeric: tabular-nums; }
 .status { margin-top: 4px; font-size: 12px; font-weight: 400; opacity: 0.6; }
 .play-a-string { margin-top: 56px; font-size: 36px; font-weight: 200; }
 
-.meter { position: absolute; left: 20px; top: 318px; width: 350px; height: 150px; }
+.meter { position: absolute; left: calc(50% - 175px); top: var(--y-meter, 318px); width: 350px; height: 150px; }
+.meter-shade {
+  /* the darker band behind the ruler (was a blurred ellipse in the background) */
+  /* ellipse 460 × 160 blurred by 38: the gradient box adds 2 × 38 on each side */
+  position: absolute; left: -131px; right: -131px; top: -82px; height: 312px; pointer-events: none;
+  background: radial-gradient(ellipse 50% 50% at 50% 50%, rgba(5,8,10,0.48) 0%, rgba(5,8,10,0.42) 30%, rgba(5,8,10,0.25) 51%, rgba(5,8,10,0.06) 75%, rgba(5,8,10,0) 100%);
+}
 .meter svg { position: absolute; left: 0; top: 0; overflow: visible; font-family: var(--font); }
 .bg-glow { background: #05080A; }
 .tbg-mix { position: absolute; inset: 0; transition: opacity 400ms ease-out; }
@@ -162,7 +168,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 }
 
 .card {
-  position: absolute; left: 16px; right: 16px; top: 520px;
+  position: absolute; left: 16px; right: 16px; top: var(--y-card, 520px);
   padding: 18px 18px 20px; border-radius: 32px;
   text-shadow: 0 1px 14px rgba(0,0,0,0.3);
   display: flex; flex-direction: column; gap: 10px;
@@ -214,7 +220,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 @media (prefers-reduced-motion: reduce) { .string.done .tick { animation: none; } }
 
 .nav {
-  position: absolute; left: 50%; bottom: 24px; transform: translateX(-50%);
+  position: absolute; left: 50%; bottom: var(--nav-bottom, 24px); transform: translateX(-50%);
   display: flex; gap: 2px; padding: 5px; border-radius: 30px;
 }
 .tab {
@@ -228,4 +234,4 @@ button { font: inherit; color: inherit; cursor: pointer; }
 
 /* Parts that change while a note rings get their own small layers, so a new
    number or a ring step redraws only that part, not the whole screen. */
-.reading, .meter svg, .string, .card-head, #verdict, #detail { will-change: transform; }
+.meter svg, .string, #verdict, #detail, #reading-note, #idle { will-change: transform; }

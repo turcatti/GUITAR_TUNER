@@ -1,10 +1,10 @@
 // Bump ?v= on every deploy until the service worker (Etapa 6) handles caching: index.html, src/app.js, src/audio.js.
-export const VERSION = 15;
-import { primeAudio, openMic, startLoop, micPermission, debugInfo, recordRaw, playReference } from './audio.js?v=15';
-import { nearestNote, A4_DEFAULT, parseNote, midiToFreq } from './music.js?v=15';
-import { createStringTuner } from './strings.js?v=15';
-import { createTunerView } from './tuner-view.js?v=15';
-import { createReadingGate, CONFIDENT, MIN_SCORE, KEEP } from './gate.js?v=15';
+export const VERSION = 16;
+import { primeAudio, openMic, startLoop, micPermission, debugInfo, recordRaw, playReference } from './audio.js?v=16';
+import { nearestNote, A4_DEFAULT, parseNote, midiToFreq } from './music.js?v=16';
+import { createStringTuner } from './strings.js?v=16';
+import { createTunerView } from './tuner-view.js?v=16';
+import { createReadingGate, CONFIDENT, MIN_SCORE, KEEP } from './gate.js?v=16';
 
 const $ = (id) => document.getElementById(id);
 const GRANTED_KEY = 'tuner.micGranted';
@@ -94,11 +94,68 @@ const gate = createReadingGate({ a4, maxStableHz: 1.5 * Math.max(...NOTES.map((n
 let quality = 'Fair signal';
 
 /** Fit the 390 × 844 design stage to the window (SPEC 4.1). */
+// Fits the 390-wide design to the device (SPEC 4.1): sizes follow the screen width,
+// the top bar sits under the clock, the card and the tab bar sit on the bottom edge,
+// and only the middle (note and ruler) gives way when the screen is short, as in
+// Safari with its toolbars. Units below are design points.
+const L = {
+  topGap: 9, // below the clock (design: 56 with a 47-point status bar)
+  topMin: 14, // when the page starts below the clock (Safari)
+  barH: 48, // top bar height
+  navH: 58, navGapToHome: -10, navMin: 14, // tab bar: 24 above the edge with a 34-point home bar
+  cardToNav: 242, // card top to tab bar top
+  readingH: 186, meterH: 150, // note block and ruler
+  gapA: 28, gapB: 52, // top bar → note, ruler → card
+  gapMin: 0.35, // gaps may shrink to this share
+  noteH: 136, // the big letter: the part of the note block that may shrink…
+  readingMin: 0.5, // …down to this scale (the small texts under it keep their size)
+};
+const probe = document.createElement('div');
+probe.style.cssText = 'position:fixed;visibility:hidden;padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom)';
+document.body.appendChild(probe);
+
 function fitStage() {
   const w = window.innerWidth, h = window.innerHeight;
-  const s = Math.min(w / 390, h / 844);
+  const cs = getComputedStyle(probe);
+  let st = parseFloat(cs.paddingTop) || 0, sb = parseFloat(cs.paddingBottom) || 0;
+  const q = new URLSearchParams(location.search), fake = q.has('debug') && q.get('safe'); // ?debug&safe=47,34 to try notch sizes
+  if (fake) [st, sb] = fake.split(',').map(Number);
+  // narrower than the design: everything a little smaller; wider: same sizes, more room
+  let k = Math.min(w / 390, 1);
+  let lay;
+  for (let i = 0; i < 2; i++) {
+    const H = h / k, top = st > 0 ? st / k + L.topGap : L.topMin;
+    const navBottom = Math.max(L.navMin, sb / k + L.navGapToHome);
+    const cardTop = H - navBottom - L.navH - L.cardToNav;
+    const room = cardTop - (top + L.barH); // for the gaps, the note block and the ruler
+    const natural = L.gapA + L.gapB + L.readingH + L.meterH;
+    let f = 1, rs = 1;
+    if (room < natural) {
+      f = Math.max(L.gapMin, (room - L.readingH - L.meterH) / (L.gapA + L.gapB));
+      const left = room - L.meterH - f * (L.gapA + L.gapB);
+      if (left < L.readingH) rs = Math.max(L.readingMin, 1 - (L.readingH - left) / L.noteH);
+    } else {
+      f = (room - L.readingH - L.meterH) / (L.gapA + L.gapB); // taller: wider gaps, same proportions
+    }
+    const readingH = L.readingH - (1 - rs) * L.noteH;
+    const need = L.meterH + f * (L.gapA + L.gapB) + readingH;
+    lay = { H, top, navBottom, cardTop, f, rs, readingH };
+    if (need <= room + 0.5) break;
+    k *= H / (H + need - room); // still too short: make everything a little smaller
+  }
+  const { H, top, navBottom, cardTop, f, rs, readingH } = lay;
+  const reading = top + L.barH + f * L.gapA;
   const stage = $('stage');
-  stage.style.transform = `translate(${(w - 390 * s) / 2}px, ${(h - 844 * s) / 2}px) scale(${s})`;
+  stage.style.width = `${w / k}px`;
+  stage.style.height = `${H}px`;
+  stage.style.transform = `scale(${k})`;
+  const set = (n, v) => stage.style.setProperty(n, `${Math.round(v * 10) / 10}px`);
+  set('--y-top', top);
+  set('--y-reading', reading);
+  set('--y-meter', reading + readingH);
+  set('--y-card', cardTop);
+  set('--nav-bottom', navBottom);
+  stage.style.setProperty('--reading-scale', rs.toFixed(3));
 }
 window.addEventListener('resize', fitStage);
 fitStage();
