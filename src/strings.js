@@ -1,7 +1,7 @@
 // String-mode logic for the main screen (SPEC 5.5, 5.6 and 6), kept free of DOM
 // so it can be tested with plain numbers.
 
-import { parseNote, midiToFreq, cents as centsOf, A4_DEFAULT } from './music.js?v=17';
+import { parseNote, midiToFreq, cents as centsOf, A4_DEFAULT } from './music.js?v=18';
 
 export const IN_TUNE = 3; // ± cents
 export const CONFIRM_MS = 800; // inside ±3 this long → string confirmed

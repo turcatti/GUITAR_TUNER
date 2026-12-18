@@ -28,10 +28,12 @@ const LOCAL_MEDIAN_HZ = 60; // half-width of the broadband floor estimate
 // evidence there is ignored both ways; low notes are found by their upper harmonics.
 const RUMBLE_HZ = 70;
 const FULL_MARGIN = 1; // use the whole spectrum only if it scores this much better (pure low tones: +2…3; rumble artefacts: ≤ +0.4)
+const SUB_HARMONICS = 4; // judge fc/k by its first few harmonics that fc does not explain: on low notes the
+// harmonics sit close together and the higher ones sink into the local noise estimate
 const SUB_EVIDENCE_DB = 4; // mean dB above noise of the in-between harmonics to accept fc/k
 const REFINE_TOP = 6;
 
-export function createHarmonicDetector({ sampleRate, windowSize = 8192, minFreq = 30, maxFreq = 1200 } = {}) {
+export function createHarmonicDetector({ sampleRate, windowSize = 8192, minFreq = 25, maxFreq = 1200 } = {}) {
   const N = windowSize;
   // Extra history before the window: the refinement filters settle in it, so the
   // analysed window is free of filter start-up transients.
@@ -152,7 +154,7 @@ export function createHarmonicDetector({ sampleRate, windowSize = 8192, minFreq 
       const g = fc / k;
       if (g < minFreq) break;
       let ev = 0, wsum = 0, n = 0;
-      for (let h = 1; h * g <= MAX_HARMONIC_HZ && h <= HARMONICS * k; h++) {
+      for (let h = 1; h * g <= MAX_HARMONIC_HZ && h <= HARMONICS * k && n < SUB_HARMONICS; h++) {
         if (h % k === 0 || h * g < floorHz) continue;
         const w = 1 / Math.sqrt(h);
         ev += w * (peakNear(h * g) - between(h * g - g / 2));

@@ -377,3 +377,12 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .result { display: flex; flex-direction: column; align-items: center; gap: 4px; }
 .result .small-label { margin-left: 0; }
 .result-notes { font-size: 20px; font-weight: 600; letter-spacing: 0.12em; text-align: center; }
+
+/* long tuning names and 7–8 strings: one line, the name gives way first */
+#tuning-pill { min-width: 0; flex-shrink: 1; white-space: nowrap; }
+#tuning-pill svg, .pill.mode, .chrom-label { flex-shrink: 0; }
+.pill-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.pill-notes { flex-shrink: 0; }
+.tname { overflow-wrap: anywhere; }
+#tuning-pill.many { gap: 7px; }
+#tuning-pill.many .pill-notes { letter-spacing: 0; }

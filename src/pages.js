@@ -1,11 +1,11 @@
 // Tunings tab (SPEC 7.3, screen 13) and New tuning (SPEC 7.4, screen 14).
 
-import { parseNote, midiToFreq, midiToName, A4_MIN, A4_MAX } from './music.js?v=17';
+import { parseNote, midiToFreq, midiToName, A4_MIN, A4_MAX } from './music.js?v=18';
 import {
   INSTRUMENTS, tuningsFor, currentTuning, favoriteIds, toggleFavorite, standardNotes,
   shortNotes, NEW_DOWN, NEW_UP, midiNotes,
-} from './tunings.js?v=17';
-import { bake } from './bake.js?v=17';
+} from './tunings.js?v=18';
+import { bake } from './bake.js?v=18';
 
 const $ = (id) => document.getElementById(id);
 const CHECK = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#32D74B" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg>';

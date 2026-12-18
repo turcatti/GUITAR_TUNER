@@ -140,3 +140,33 @@ test('harmonic · A2 over a 55 Hz rumble is not read as A1', () => {
     if (res.confidence >= 0.7) assert.equal(nearestNote(res.freq).full, 'A2', `seed ${seed}: got ${res.freq.toFixed(1)} Hz at confidence ${res.confidence.toFixed(2)}`);
   }
 });
+
+// Low bass strings through a phone mic: almost no fundamental, harmonics packed close together.
+function bassPluck(f0, sr, seconds) {
+  const x = new Float32Array(Math.round(sr * seconds));
+  for (let i = 0; i < x.length; i++) {
+    const t = i / sr;
+    let v = 0;
+    for (let h = 1; h <= 12; h++) v += ((h === 1 ? 0.12 : 1) / h ** 0.9) * (h % 5 === 0 ? 0.3 : 1) * Math.sin(2 * Math.PI * f0 * h * t) * Math.exp(-t * (1 + 0.25 * h) / 2.4);
+    x[i] = 0.06 * v;
+  }
+  return x;
+}
+for (const [note, c] of [['B0', -15], ['B0', 0], ['A0', 0], ['E1', 9]]) {
+  test(`bass ${note} ${c} cents, weak fundamental: read as ${note}, not a harmonic`, () => {
+    const sr = 48000, f0 = midiToFreq(parseNote(note)) * 2 ** (c / 1200);
+    const x = bassPluck(f0, sr, 2.2);
+    const det = createHarmonicDetector({ sampleRate: sr });
+    const st = createInputStream({ sampleRate: sr, windowSize: det.inputSize });
+    const errs = [];
+    for (let i = 0; i + 512 <= x.length; i += 512) {
+      st.push(x.subarray(i, i + 512));
+      if (!st.ready || i < sr * 0.4 || (i / 512) % 3) continue;
+      const r = det.detect(st.window());
+      if (r.confidence >= 0.5) errs.push(cents(r.freq, f0));
+    }
+    assert.ok(errs.length >= 20, `only ${errs.length} confident readings`);
+    errs.sort((a, b) => a - b);
+    assert.ok(Math.abs(errs[errs.length >> 1]) < 2, `median error ${errs[errs.length >> 1]}`);
+  });
+}

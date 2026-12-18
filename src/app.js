@@ -1,13 +1,13 @@
 // Bump ?v= on every deploy until the service worker (Etapa 6) handles caching: index.html, src/app.js, src/audio.js.
-export const VERSION = 17;
-import { primeAudio, openMic, startLoop, stopLoop, micPermission, debugInfo, recordRaw, playReference } from './audio.js?v=17';
-import { nearestNote, parseNote, midiToFreq } from './music.js?v=17';
-import { createStringTuner } from './strings.js?v=17';
-import { createTunerView } from './tuner-view.js?v=17';
-import { createReadingGate, CONFIDENT, MIN_SCORE, KEEP } from './gate.js?v=17';
-import { createChromaticTuner } from './chromatic.js?v=17';
-import { createPages } from './pages.js?v=17';
-import { INSTRUMENTS, loadSettings, saveSettings, currentTuning, favorites, shortNotes } from './tunings.js?v=17';
+export const VERSION = 18;
+import { primeAudio, openMic, startLoop, stopLoop, micPermission, debugInfo, recordRaw, playReference } from './audio.js?v=18';
+import { nearestNote, parseNote, midiToFreq } from './music.js?v=18';
+import { createStringTuner } from './strings.js?v=18';
+import { createTunerView } from './tuner-view.js?v=18';
+import { createReadingGate, CONFIDENT, MIN_SCORE, KEEP } from './gate.js?v=18';
+import { createChromaticTuner } from './chromatic.js?v=18';
+import { createPages } from './pages.js?v=18';
+import { INSTRUMENTS, loadSettings, saveSettings, currentTuning, favorites, shortNotes } from './tunings.js?v=18';
 
 const $ = (id) => document.getElementById(id);
 const GRANTED_KEY = 'tuner.micGranted';

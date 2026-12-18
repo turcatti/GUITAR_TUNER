@@ -1,9 +1,9 @@
 // Draws the main screen (SPEC 5.1–5.7) from the view state of strings.js.
 
-import { texts } from './strings.js?v=17';
-import { splitNote, clamp } from './music.js?v=17';
-import { bake } from './bake.js?v=17';
-import { chromaticTexts } from './chromatic.js?v=17';
+import { texts } from './strings.js?v=18';
+import { splitNote, clamp } from './music.js?v=18';
+import { bake } from './bake.js?v=18';
+import { chromaticTexts } from './chromatic.js?v=18';
 
 const $ = (id) => document.getElementById(id);
 const NS = 'http://www.w3.org/2000/svg';
@@ -116,6 +116,7 @@ export function createTunerView({ onListen, onString }) {
     $('tuning-name').textContent = name;
     $('tuning-notes').textContent = short;
     $('tuning-pill').setAttribute('aria-label', `Tuning: ${name}, ${short}. Change`);
+    $('tuning-pill').classList.toggle('many', n > 6);
     row.textContent = '';
     buttons = list.map((note) => {
       const b = document.createElement('button');
