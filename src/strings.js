@@ -1,7 +1,7 @@
 // String-mode logic for the main screen (SPEC 5.5, 5.6 and 6), kept free of DOM
 // so it can be tested with plain numbers.
 
-import { parseNote, midiToFreq, cents as centsOf, A4_DEFAULT } from './music.js?v=16';
+import { parseNote, midiToFreq, cents as centsOf, A4_DEFAULT } from './music.js?v=17';
 
 export const IN_TUNE = 3; // ± cents
 export const CONFIRM_MS = 800; // inside ±3 this long → string confirmed
@@ -24,7 +24,7 @@ export const MIN_EVIDENCE = 3; // confirming needs this much reading weight (≈
  * (0–1, default 1) is how far to trust this reading: weak ones move the ruler
  * slowly and count little towards a confirmation.
  */
-export function createStringTuner({ notes, a4 = A4_DEFAULT }) {
+export function createStringTuner({ notes, a4 = A4_DEFAULT, manual = false }) {
   const midis = notes.map(parseNote);
   let targets = midis.map((m) => midiToFreq(m, a4));
   const n = notes.length;
@@ -87,7 +87,9 @@ export function createStringTuner({ notes, a4 = A4_DEFAULT }) {
     const dist = targets.map((t) => centsOf(freq, t));
     let best = 0;
     for (let i = 1; i < n; i++) if (Math.abs(dist[i]) < Math.abs(dist[best])) best = i;
-    if (best !== s.cur && Math.abs(dist[s.cur]) - Math.abs(dist[best]) > SWITCH_MARGIN) {
+    if (manual) {
+      // Manual (SPEC 5.6): everything is measured against the chosen string.
+    } else if (best !== s.cur && Math.abs(dist[s.cur]) - Math.abs(dist[best]) > SWITCH_MARGIN) {
       if (input.fresh) select(best);
       else if (s.cand !== best) { s.cand = best; s.candSince = now; }
       else if (now - s.candSince >= SWITCH_MS) select(best);
@@ -113,7 +115,7 @@ export function createStringTuner({ notes, a4 = A4_DEFAULT }) {
         s.evSum += ew * raw;
         if (now - s.confirmStart >= CONFIRM_MS && s.evW >= MIN_EVIDENCE && Math.abs(s.evSum / s.evW) <= IN_TUNE) {
           s.done[s.cur] = true;
-          s.advance = true;
+          s.advance = !manual; // manual: stay on the chosen string
           s.confirmStart = null;
         }
       } else {
@@ -152,6 +154,7 @@ export function createStringTuner({ notes, a4 = A4_DEFAULT }) {
       progress,
       freq: silent ? 0 : s.freq,
       next: nextUndone(s.cur),
+      manual,
     };
   }
 
@@ -160,6 +163,13 @@ export function createStringTuner({ notes, a4 = A4_DEFAULT }) {
     update,
     setA4(v) { a4 = v; targets = midis.map((m) => midiToFreq(m, a4)); },
     reset() { s.done.fill(false); select(0); },
+    /** Lock on string i (tapping a string circle). */
+    lock(i) { manual = true; if (i !== s.cur) select(i); s.advance = false; },
+    setManual(on) { manual = on; s.advance = false; },
+    get manual() { return manual; },
+    /** Ticks and the current string, to carry over when the tuner is rebuilt. */
+    state() { return { cur: s.cur, done: s.done.slice() }; },
+    restore({ cur, done }) { if (done.length === n) { s.done = done.slice(); select(Math.min(cur, n - 1)); } },
   };
 }
 
@@ -174,7 +184,8 @@ export function texts(notes, v) {
     return { chip: 'All strings', verdict: 'All in tune', detail: 'Ready to play' };
   }
   if (v.silent) {
-    return { chip: 'No string', verdict: 'Listening…', detail: 'Play an open string near the mic' };
+    const detail = v.manual ? `Play ${stringLabel(notes, v.cur).replace('String', 'string')}` : 'Play an open string near the mic';
+    return { chip: 'No string', verdict: 'Listening…', detail };
   }
   const chip = stringLabel(notes, v.cur);
   if (v.inTune && v.done[v.cur]) {

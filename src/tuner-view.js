@@ -1,8 +1,9 @@
 // Draws the main screen (SPEC 5.1–5.7) from the view state of strings.js.
 
-import { texts } from './strings.js?v=16';
-import { splitNote, clamp } from './music.js?v=16';
-import { bake } from './bake.js?v=16';
+import { texts } from './strings.js?v=17';
+import { splitNote, clamp } from './music.js?v=17';
+import { bake } from './bake.js?v=17';
+import { chromaticTexts } from './chromatic.js?v=17';
 
 const $ = (id) => document.getElementById(id);
 const NS = 'http://www.w3.org/2000/svg';
@@ -81,24 +82,17 @@ function buildRuler() {
   zone.setAttribute('width', r1(xc(3) - xc(-3)));
 }
 
-export function createTunerView({ notes, onListen }) {
-  const n = notes.length;
-  buildRuler();
+const LOCK = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
 
-  $('tuning-notes').textContent = notes.map((x) => splitNote(x).name).join(' ');
+export function createTunerView({ onListen, onString }) {
+  buildRuler();
+  let notes = [], n = 0, buttons = [], chromatic = false, manual = false;
 
   const row = $('string-row');
-  row.textContent = '';
-  const buttons = notes.map((note) => {
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.className = 'string' + (n > 6 ? ' many' : '');
-    b.append(splitNote(note).name[0]);
-    b.insertAdjacentHTML('beforeend', '<svg class="tick" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg>');
-    row.appendChild(b);
-    return b;
+  row.addEventListener('click', (e) => {
+    const b = e.target.closest('.string');
+    if (b && onString) onString(buttons.indexOf(b));
   });
-
   $('listen').addEventListener('click', () => onListen && onListen());
 
   const bg = buildBackground();
@@ -107,24 +101,53 @@ export function createTunerView({ notes, onListen }) {
     readingNote: $('reading-note'), idle: $('idle'), note: $('note'), octave: $('octave'),
     freq: $('freq'), status: $('status'), meter: $('meter'), zone: $('zone'), beam: $('beam'),
     beamNum: $('beam-num'),
-    chip: $('chip-string'), verdict: $('verdict'), detail: $('detail'), listen: $('listen'),
+    chip: $('chip-string'), detect: $('chip-detect'), verdict: $('verdict'), detail: $('detail'), listen: $('listen'),
+    target: $('tile-target'), oct: $('tile-octave'),
   };
 
   // Write to the DOM only when a value changes.
   const prev = new Map();
   const set = (key, value, apply) => { if (prev.get(key) !== value) { prev.set(key, value); apply(value); } };
 
+  /** New tuning: the pill and the string circles (SPEC 5.4: 40 pt circles for 7 or 8 strings). */
+  function setTuning(name, list) {
+    notes = list; n = list.length;
+    const short = list.map((x) => splitNote(x).name).join(' ');
+    $('tuning-name').textContent = name;
+    $('tuning-notes').textContent = short;
+    $('tuning-pill').setAttribute('aria-label', `Tuning: ${name}, ${short}. Change`);
+    row.textContent = '';
+    buttons = list.map((note) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'string' + (n > 6 ? ' many' : '');
+      b.append(splitNote(note).name[0]);
+      b.insertAdjacentHTML('beforeend', '<svg class="tick" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg>');
+      row.appendChild(b);
+      return b;
+    });
+    for (const k of [...prev.keys()]) if (k[0] === 's' && /^s\d/.test(k)) prev.delete(k);
+    prev.delete('listenLabel');
+  }
+
+  /** Strings / chromatic (SPEC 5.8) and Auto / Manual (SPEC 5.4, screen 10). */
+  function setMode(m) {
+    chromatic = m.chromatic; manual = m.manual;
+    el.screen.classList.toggle('chromatic', chromatic);
+    $('mode-label').textContent = chromatic ? 'Strings' : 'Chromatic';
+    $('mode-btn').setAttribute('aria-label', chromatic ? 'Back to strings' : 'Chromatic mode');
+    el.detect.innerHTML = manual ? `${LOCK}Manual` : 'Auto';
+    el.detect.classList.toggle('manual', manual);
+    prev.clear();
+  }
+
   // The beam glides toward the reading on every screen frame (readings arrive ~30 per second).
   let bx = null, lastT = 0, freqT = 0;
   const GLIDE_MS = 70;
 
-  function render(v, { a4, quality, playing }) {
-    const t = texts(notes, v);
-    const complete = v.complete && (v.silent || v.inTune);
-    const silent = v.silent && !complete;
-    const showReading = !v.silent;
-    const c = v.cents;
-    const p = complete && v.silent ? 1 : proximity(c, silent);
+  /** What strings and chromatic mode share: colour, note, Hz, status and the ruler. */
+  function paint({ silent, complete, showReading, c, inTune, name, octave, freq, a4, quality }) {
+    const p = complete && !showReading ? 1 : proximity(c, silent);
 
     // colour of the moment: only opacities and one colour variable change, in 5 % steps
     const pq = Math.round(p * 20) / 20;
@@ -140,20 +163,19 @@ export function createTunerView({ notes, onListen }) {
     // note, Hz, status
     set('reading', showReading, (on) => { el.readingNote.hidden = !on; el.idle.hidden = on; });
     if (showReading) {
-      const nn = splitNote(notes[v.cur]);
-      set('note', nn.name, (x) => { el.note.textContent = x; });
-      set('oct', nn.octave, (x) => { el.octave.textContent = x; });
+      set('note', name, (x) => { el.note.textContent = x; });
+      set('oct', octave, (x) => { el.octave.textContent = x; });
       // the Hz figure changes with every reading; 8 updates a second is plenty to read it
       const tf = performance.now();
-      if (tf - freqT > 125) { freqT = tf; set('freq', v.freq.toFixed(1), (x) => { el.freq.textContent = `${x} Hz`; }); }
+      if (tf - freqT > 125) { freqT = tf; set('freq', freq.toFixed(1), (x) => { el.freq.textContent = `${x} Hz`; }); }
       set('status', `${quality} · A4 ${a4} Hz`, (x) => { el.status.textContent = x; });
     }
 
     // ruler
     const rc = Math.round(c);
-    const inTune = v.inTune && showReading;
+    const tuned = inTune && showReading;
     set('beamOn', showReading, (on) => el.beam.classList.toggle('on', on));
-    set('zone', inTune ? `rgba(${accent.join(',')},0.3)` : 'rgba(255,255,255,0.08)', (x) => el.zone.setAttribute('fill', x));
+    set('zone', tuned ? `rgba(${accent.join(',')},0.3)` : 'rgba(255,255,255,0.08)', (x) => el.zone.setAttribute('fill', x));
     const now = performance.now();
     const dt = Math.min(100, now - lastT); lastT = now;
     if (showReading) {
@@ -161,37 +183,57 @@ export function createTunerView({ notes, onListen }) {
       bx = bx === null ? target : bx + (target - bx) * (1 - Math.exp(-dt / GLIDE_MS));
       if (Math.abs(target - bx) < 0.05) bx = target;
       set('beamX', Math.round(bx * 20) / 20, (x) => { el.beam.style.transform = `translate3d(${x}px,0,0)`; });
-      set('beamTune', inTune, (on) => el.beam.classList.toggle('tuned', on));
+      set('beamTune', tuned, (on) => el.beam.classList.toggle('tuned', on));
       set('beamNum', rc, () => { el.beamNum.textContent = (rc > 0 ? '+' : rc < 0 ? '−' : '') + Math.abs(rc); });
     } else {
       bx = null;
     }
-    const label = !showReading ? 'No reading' : inTune ? 'In tune' : `${Math.abs(rc)} cents ${c < 0 ? 'flat' : 'sharp'}`;
+    const label = !showReading ? 'No reading' : tuned ? 'In tune' : `${Math.abs(rc)} cents ${c < 0 ? 'flat' : 'sharp'}`;
     set('meterLabel', label, (x) => el.meter.setAttribute('aria-label', x));
+  }
 
-    // card
+  function card(t) {
     set('chip', t.chip, (x) => { el.chip.textContent = x; });
     set('verdict', t.verdict, (x) => { el.verdict.textContent = x; });
-    set('detail', t.detail, (x) => { el.detail.textContent = x; el.detail.hidden = !x; });
+    set('detail', t.detail || '', (x) => { el.detail.textContent = x; el.detail.hidden = !x; });
+  }
+
+  /** String mode: v from strings.js. */
+  function render(v, { a4, quality, playing }) {
+    const t = texts(notes, v);
+    const complete = v.complete && (v.silent || v.inTune);
+    const silent = v.silent && !complete;
+    const nn = splitNote(notes[v.cur]);
+    paint({ silent, complete, showReading: !v.silent, c: v.cents, inTune: v.inTune, name: nn.name, octave: nn.octave, freq: v.freq, a4, quality });
+    card(t);
     const showListen = !silent && !complete;
     set('listen', showListen, (on) => { el.listen.hidden = !on; });
     set('listenLabel', notes[v.cur], (x) => el.listen.setAttribute('aria-label', `Play reference ${x}`));
     set('playing', !!playing, (on) => el.listen.classList.toggle('playing', on));
 
-    // strings
+    // strings (manual: the chosen string stays marked while silent, so you can see which one is locked)
     buttons.forEach((b, k) => {
-      const isCur = !silent && !complete && k === v.cur;
+      const isCur = (!silent || manual) && !complete && k === v.cur;
       const ring = isCur && v.confirming && !v.done[k];
       const done = v.done[k];
       set(`s${k}`, `${isCur}|${ring}|${done}`, () => {
         b.classList.toggle('current', isCur);
         b.classList.toggle('ring', ring);
         b.classList.toggle('done', done);
-        b.setAttribute('aria-label', `String ${n - k}, ${notes[k]}${isCur ? ', playing now' : done ? ', in tune' : ''}`);
+        b.setAttribute('aria-label', `String ${n - k}, ${notes[k]}${isCur && !silent ? ', playing now' : done ? ', in tune' : ''}`);
       });
       if (ring) b.style.setProperty('--p', v.progress.toFixed(3));
     });
   }
 
-  return { render };
+  /** Chromatic mode: v from chromatic.js. */
+  function renderChromatic(v, { a4, quality }) {
+    paint({ silent: v.silent, complete: false, showReading: !v.silent, c: v.cents, inTune: v.inTune, name: v.name, octave: v.octave, freq: v.freq, a4, quality });
+    card({ chip: 'Chromatic mode', ...chromaticTexts(v) });
+    set('listen', false, (on) => { el.listen.hidden = !on; });
+    set('target', v.silent ? '–' : `${v.target.toFixed(1)} Hz`, (x) => { el.target.textContent = x; });
+    set('octv', v.silent ? '–' : String(v.octave), (x) => { el.oct.textContent = x; });
+  }
+
+  return { render, renderChromatic, setTuning, setMode };
 }

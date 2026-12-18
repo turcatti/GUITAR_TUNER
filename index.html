@@ -10,7 +10,7 @@
 <meta name="apple-mobile-web-app-title" content="Tuner">
 <title>Tuner</title>
 <link rel="preload" href="fonts/outfit-latin.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="css/app.css?v=16">
+<link rel="stylesheet" href="css/app.css?v=17">
 </head>
 <body>
 
@@ -70,12 +70,13 @@
   <div id="stage" class="stage">
     <div class="topbar">
       <button id="tuning-pill" class="glass pill" type="button" aria-label="Tuning: Standard, E A D G B E. Change">
-        <span class="pill-name">Standard</span>
+        <span id="tuning-name" class="pill-name">Standard</span>
         <span id="tuning-notes" class="pill-notes">E A D G B E</span>
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
       </button>
+      <span class="glass pill chrom-label">Chromatic</span>
       <button id="mode-btn" class="glass pill mode" type="button" aria-label="Chromatic mode">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 3v7a3 3 0 0 0 6 0V3"/><path d="M12 13v8"/></svg>Chromatic
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 3v7a3 3 0 0 0 6 0V3"/><path d="M12 13v8"/></svg><span id="mode-label">Chromatic</span>
       </button>
     </div>
 
@@ -116,15 +117,117 @@
       <span id="verdict" class="verdict" aria-live="polite">Listening…</span>
       <span id="detail" class="detail">Play an open string near the mic</span>
       <div id="string-row" class="string-row"></div>
+      <div class="tiles">
+        <div class="tile"><span>Target</span><span id="tile-target">–</span></div>
+        <div class="tile"><span>Octave</span><span id="tile-octave">–</span></div>
+      </div>
     </div>
 
     <nav class="glass nav" aria-label="Main navigation">
-      <a href="#" class="tab active" aria-current="page">Tuner</a>
-      <a href="#" class="tab">Tunings</a>
+      <a href="#tuner" class="tab active" aria-current="page">Tuner</a>
+      <a href="#tunings" class="tab">Tunings</a>
     </nav>
+
+    <!-- 05 · Favorites sheet -->
+    <div id="sheet" class="sheet" hidden>
+      <button class="sheet-close" type="button" aria-label="Close"></button>
+      <div class="sheet-panel" role="dialog" aria-label="Favorites">
+        <span class="grabber" aria-hidden="true"></span>
+        <div class="sheet-head"><span class="sheet-title">Favorites</span><span id="sheet-sub" class="sheet-sub">Guitar · 6 strings</span></div>
+        <div id="sheet-list"></div>
+        <a href="#tunings" class="sheet-all">All tunings<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>
+      </div>
+    </div>
   </div>
 </section>
 
-<script type="module" src="src/app.js?v=16"></script>
+<!-- 13 · Tunings -->
+<section id="tunings" class="screen page" hidden>
+  <svg class="bg page-bg" viewBox="0 0 390 844" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+    <defs>
+      <filter id="p-soft" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="40"/></filter>
+      <filter id="p-grain"><feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" stitchTiles="stitch"/><feColorMatrix values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0.5 0 0 0 -0.12"/></filter>
+    </defs>
+    <rect x="-400" y="-400" width="1190" height="1644" fill="#05080A"/>
+    <g filter="url(#p-soft)">
+      <ellipse cx="40" cy="664" rx="150" ry="320" fill="#0E4A4E"/>
+      <ellipse cx="360" cy="604" rx="130" ry="360" fill="#0E4A4E"/>
+      <ellipse class="top-glow" cx="330" cy="120" rx="160" ry="220" fill="#0E4A4E" opacity="0.7"/>
+      <ellipse cx="195" cy="784" rx="190" ry="230" fill="#FFB238" opacity="0.35"/>
+      <ellipse cx="175" cy="864" rx="150" ry="120" fill="#F27A1A" opacity="0.35"/>
+    </g>
+    <rect x="-400" y="-400" width="1190" height="1644" filter="url(#p-grain)" opacity="0.55"/>
+  </svg>
+  <div class="page-scroll">
+    <div class="page-body">
+      <div class="page-head">
+        <h1>Tunings</h1>
+        <span id="tn-summary" class="page-sub">Guitar · 6 strings · Standard</span>
+      </div>
+      <section class="group">
+        <h2>Instrument</h2>
+        <div class="gcard pad">
+          <div class="field"><span class="label">Type</span><div id="seg-inst" class="seg"></div></div>
+          <div class="field"><span class="label">Strings</span><div id="seg-n" class="seg"></div></div>
+        </div>
+      </section>
+      <section class="group">
+        <h2>Other options</h2>
+        <div class="gcard" style="padding:0 16px">
+          <div class="ref-row">
+            <div class="two"><span class="label">Reference</span><span class="hint">A4 pitch</span></div>
+            <div class="stepper">
+              <button id="a4-down" class="round" type="button" aria-label="Lower reference"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14"/></svg></button>
+              <span id="a4-value" class="a4-value">440 Hz</span>
+              <button id="a4-up" class="round" type="button" aria-label="Raise reference"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg></button>
+            </div>
+          </div>
+          <div class="field" style="padding:14px 0 16px">
+            <div class="two"><span class="label">String detection</span><span id="detect-hint" class="hint">The app recognizes the string you play</span></div>
+            <div id="seg-detect" class="seg"></div>
+          </div>
+        </div>
+      </section>
+      <div id="tn-groups"></div>
+      <section class="group">
+        <h2>Custom</h2>
+        <div id="tn-custom"></div>
+        <a href="#new" class="gcard new-link"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg>New tuning</a>
+      </section>
+    </div>
+  </div>
+  <nav class="glass nav nav-page" aria-label="Main navigation">
+    <a href="#tuner" class="tab"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 16a8 8 0 0 1 16 0"/><path d="M12 16l4-5"/></svg>Tuner</a>
+    <a href="#tunings" class="tab active" aria-current="page"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h10"/><path d="M4 17h6"/><circle cx="17" cy="7" r="3"/><circle cx="13" cy="17" r="3"/><path d="M16 17h4"/></svg>Tunings</a>
+  </nav>
+</section>
+
+<!-- 14 · New tuning -->
+<section id="new" class="screen page" hidden>
+  <div class="page-scroll">
+    <div class="page-body new-body">
+      <div class="new-top">
+        <a href="#tunings" class="new-cancel">Cancel</a>
+        <span class="new-title">New tuning</span>
+        <button id="new-save" class="new-save" type="button">Save</button>
+      </div>
+      <div class="field">
+        <label for="new-name" class="small-label">Name</label>
+        <input id="new-name" class="gcard name-input" type="text" value="My tuning" maxlength="40" autocomplete="off" enterkeyhint="done">
+      </div>
+      <div class="field">
+        <div class="new-strings-head"><span id="new-sub" class="small-label">Strings · Guitar, 6 strings</span><button id="new-reset" class="text-btn" type="button">Reset to Standard</button></div>
+        <div id="new-rows" class="gcard new-rows"></div>
+      </div>
+      <div class="gcard fav-row">
+        <span>Add to favorites</span>
+        <button id="new-fav" class="switch" type="button" role="switch" aria-checked="true" aria-label="Add to favorites"><span></span></button>
+      </div>
+      <div class="result"><span class="small-label">Result</span><span id="new-result" class="result-notes">E A D G B E</span></div>
+    </div>
+  </div>
+</section>
+
+<script type="module" src="src/app.js?v=17"></script>
 </body>
 </html>

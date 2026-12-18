@@ -1,27 +1,131 @@
 // Bump ?v= on every deploy until the service worker (Etapa 6) handles caching: index.html, src/app.js, src/audio.js.
-export const VERSION = 16;
-import { primeAudio, openMic, startLoop, micPermission, debugInfo, recordRaw, playReference } from './audio.js?v=16';
-import { nearestNote, A4_DEFAULT, parseNote, midiToFreq } from './music.js?v=16';
-import { createStringTuner } from './strings.js?v=16';
-import { createTunerView } from './tuner-view.js?v=16';
-import { createReadingGate, CONFIDENT, MIN_SCORE, KEEP } from './gate.js?v=16';
+export const VERSION = 17;
+import { primeAudio, openMic, startLoop, stopLoop, micPermission, debugInfo, recordRaw, playReference } from './audio.js?v=17';
+import { nearestNote, parseNote, midiToFreq } from './music.js?v=17';
+import { createStringTuner } from './strings.js?v=17';
+import { createTunerView } from './tuner-view.js?v=17';
+import { createReadingGate, CONFIDENT, MIN_SCORE, KEEP } from './gate.js?v=17';
+import { createChromaticTuner } from './chromatic.js?v=17';
+import { createPages } from './pages.js?v=17';
+import { INSTRUMENTS, loadSettings, saveSettings, currentTuning, favorites, shortNotes } from './tunings.js?v=17';
 
 const $ = (id) => document.getElementById(id);
 const GRANTED_KEY = 'tuner.micGranted';
 
-let a4 = A4_DEFAULT;
-const NOTES = ['E2', 'A2', 'D3', 'G3', 'B3', 'E4']; // Standard (tunings come in Etapa 5)
-const tuner = createStringTuner({ notes: NOTES, a4 });
-let refUntil = 0; // reference tone playing until this time (performance.now())
+const settings = loadSettings();
+const save = () => saveSettings(settings);
 const REF_TAIL_MS = 300; // ignore the mic a little longer while the room echo dies down
+let refUntil = 0; // reference tone playing until this time (performance.now())
+let notes, tuner, gate, chrom, lastView = null, quality = 'Fair signal';
+
 const view = createTunerView({
-  notes: NOTES,
   onListen() {
-    if (!lastView) return;
-    refUntil = playReference(midiToFreq(parseNote(NOTES[lastView.cur]), a4), 2);
+    if (!lastView || settings.chromatic) return;
+    refUntil = playReference(midiToFreq(parseNote(notes[lastView.cur]), settings.a4), 2);
+  },
+  onString(i) {
+    // SPEC 5.4: tapping a string locks detection on it (manual)
+    if (i < 0) return;
+    tuner.lock(i);
+    if (settings.detect !== 'manual') { settings.detect = 'manual'; save(); setMode(); }
+    redraw();
   },
 });
-let lastView = null;
+
+/** (Re)build the tuner for the current tuning, A4 and detection. keep: keep the ticks if the notes are the same. */
+function rebuild(keep = false) {
+  const t = currentTuning(settings);
+  const old = keep && tuner && notes.join() === t.notes.join() ? tuner.state() : null;
+  notes = t.notes;
+  tuner = createStringTuner({ notes, a4: settings.a4, manual: settings.detect === 'manual' });
+  if (old) tuner.restore(old);
+  chrom = createChromaticTuner({ a4: settings.a4 });
+  const top = Math.max(...notes.map((x) => midiToFreq(parseNote(x), settings.a4)));
+  gate = createReadingGate({ a4: settings.a4, maxStableHz: settings.chromatic ? CHROMATIC_MAX_STABLE : 1.5 * top });
+  view.setTuning(t.name, notes);
+  setMode();
+  lastView = null;
+}
+const CHROMATIC_MAX_STABLE = 1000;
+
+function setMode() {
+  view.setMode({ chromatic: settings.chromatic, manual: settings.detect === 'manual' });
+}
+
+/** Draw the silent state at once (after a change, before the next reading). */
+function redraw() {
+  const now = performance.now();
+  if (settings.chromatic) view.renderChromatic(chrom.update(null, now), { a4: settings.a4, quality });
+  else { lastView = tuner.update(null, now); view.render(lastView, { a4: settings.a4, quality, playing: false }); }
+}
+
+$('mode-btn').addEventListener('click', () => {
+  settings.chromatic = !settings.chromatic;
+  save();
+  const top = Math.max(...notes.map((x) => midiToFreq(parseNote(x), settings.a4)));
+  gate = createReadingGate({ a4: settings.a4, maxStableHz: settings.chromatic ? CHROMATIC_MAX_STABLE : 1.5 * top });
+  setMode();
+  redraw();
+});
+
+// ---------- favorites sheet (05) ----------
+const instLabel = () => `${INSTRUMENTS[settings.inst].label} · ${settings.n} strings`;
+
+function openSheet() {
+  const list = $('sheet-list');
+  list.textContent = '';
+  const cur = currentTuning(settings);
+  for (const t of favorites(settings)) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'fav';
+    b.innerHTML = `<span class="two"><span class="fav-name"></span><span class="fav-notes"></span></span>`;
+    b.querySelector('.fav-name').textContent = t.name;
+    b.querySelector('.fav-notes').textContent = shortNotes(t.notes);
+    if (t.id === cur.id) {
+      b.insertAdjacentHTML('beforeend', '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-label="Selected" role="img"><path d="M5 12l5 5 9-10"/></svg>');
+      b.setAttribute('aria-current', 'true');
+    }
+    b.addEventListener('click', () => { pickTuning(t.id); closeSheet(); });
+    list.appendChild(b);
+  }
+  $('sheet-sub').textContent = instLabel();
+  $('sheet').hidden = false;
+}
+function closeSheet() { $('sheet').hidden = true; }
+$('tuning-pill').addEventListener('click', openSheet);
+$('sheet').querySelector('.sheet-close').addEventListener('click', closeSheet);
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeSheet(); });
+
+function pickTuning(id) {
+  if (settings.tuning === id) return;
+  settings.tuning = id;
+  save();
+  rebuild();
+  redraw();
+}
+
+// ---------- screens and navigation (#tuner, #tunings, #new) ----------
+let micReady = false;
+function route() {
+  const h = location.hash.slice(1);
+  const page = h === 'tunings' || h === 'new' ? h : 'tuner';
+  closeSheet();
+  if (page === 'tuner') {
+    if (!micReady) return;
+    show('tuner');
+    fitStage();
+    gate.reset();
+    redraw();
+    startLoop(onReading);
+    return;
+  }
+  stopLoop();
+  if (page === 'tunings') { renderTunings(); show('tunings'); }
+  else { openEditor(); show('new'); }
+  bakePages();
+}
+window.addEventListener('hashchange', route);
 
 // ---------- screens ----------
 function show(id) {
@@ -46,11 +150,8 @@ function showPermission(blocked) {
 }
 
 function showTuner() {
-  show('tuner');
-  fitStage();
-  lastView = tuner.update(null, performance.now());
-  view.render(lastView, { a4, quality, playing: false });
-  startLoop(onReading);
+  micReady = true;
+  route();
 }
 
 // ---------- permission flow ----------
@@ -90,8 +191,6 @@ async function boot() {
 }
 
 // ---------- main screen ----------
-const gate = createReadingGate({ a4, maxStableHz: 1.5 * Math.max(...NOTES.map((n) => midiToFreq(parseNote(n), a4))) });
-let quality = 'Fair signal';
 
 /** Fit the 390 × 844 design stage to the window (SPEC 4.1). */
 // Fits the 390-wide design to the device (SPEC 4.1): sizes follow the screen width,
@@ -163,6 +262,13 @@ fitStage();
 function onReading(reading) {
   if (DEBUG) updateDebug(reading);
   const now = performance.now();
+  const a4 = settings.a4;
+  if (settings.chromatic) {
+    const g = gate.step(reading, now);
+    quality = g.quality;
+    view.renderChromatic(chrom.update(g.input, now), { a4, quality });
+    return;
+  }
   const playing = now < refUntil;
   if (now < refUntil + REF_TAIL_MS) {
     // The mic hears the reference tone: keep the screen as it is.
@@ -172,8 +278,7 @@ function onReading(reading) {
   }
   const g = gate.step(reading, now);
   quality = g.quality;
-  const input = g.input;
-  lastView = tuner.update(input, now);
+  lastView = tuner.update(g.input, now);
   view.render(lastView, { a4, quality, playing: false });
 }
 
@@ -244,7 +349,7 @@ function updateDebug(r) {
   }
   const fmt = (h) => {
     if (!h) return '–';
-    const n = h[3] > 0 ? nearestNote(h[3], a4) : null;
+    const n = h[3] > 0 ? nearestNote(h[3], settings.a4) : null;
     return `${h[1].toFixed(1)} dBFS  conf ${h[2].toFixed(2)}  score ${(h[4] || 0).toFixed(1)}  ${h[3].toFixed(1)} Hz${n ? ' ' + n.full : ''}`;
   };
   debugEl.textContent = [
@@ -257,4 +362,15 @@ function updateDebug(r) {
   ].join('\n');
 }
 
+// ---------- Tunings (13) and New tuning (14) ----------
+const { renderTunings, openEditor, bakePages } = createPages({
+  settings, save,
+  changed(what) {
+    // what: 'tuning' (instrument, strings or tuning), 'a4', 'detect'
+    if (what === 'detect') { tuner.setManual(settings.detect === 'manual'); setMode(); return; }
+    rebuild(false);
+  },
+});
+
+rebuild();
 boot();

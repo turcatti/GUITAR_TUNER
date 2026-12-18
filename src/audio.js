@@ -1,9 +1,9 @@
 // Microphone capture and the detection loop.
-import { createInputStream } from './pitch.js?v=16';
-import { createHarmonicDetector } from './harmonic.js?v=16';
+import { createInputStream } from './pitch.js?v=17';
+import { createHarmonicDetector } from './harmonic.js?v=17';
 
-const WORKLET_URL = new URL('./capture-worklet.js', import.meta.url).pathname + '?v=16';
-const WORKER_URL = new URL('./detect-worker.js', import.meta.url).pathname + '?v=16';
+const WORKLET_URL = new URL('./capture-worklet.js', import.meta.url).pathname + '?v=17';
+const WORKER_URL = new URL('./detect-worker.js', import.meta.url).pathname + '?v=17';
 
 export const WINDOW = 8192; // ~170 ms at 48 kHz
 const DETECT_EVERY_MS = 33; // ~30 readings per second is plenty for the display
@@ -70,8 +70,10 @@ function startDetector(sampleRate) {
 
 let ready = false;
 let inlineSince = 0;
+let paused = false; // not on the tuner screen: skip detection (battery)
 function feed(block) {
   record(block);
+  if (paused) return;
   if (worker) { worker.postMessage({ type: 'block', data: block }, [block.buffer]); return; }
   if (!input) return;
   input.push(block);
@@ -141,11 +143,19 @@ export async function openMic() {
 /** Calls onReading(reading) once per animation frame with the latest reading (null while audio is stopped). */
 export function startLoop(onReading) {
   cancelAnimationFrame(rafId);
+  paused = false;
   const tick = () => {
     onReading(ctx && ctx.state === 'running' && ready ? last : null);
     rafId = requestAnimationFrame(tick);
   };
   rafId = requestAnimationFrame(tick);
+}
+
+/** Stop calling onReading and stop analysing (the mic stays open, so coming back is instant). */
+export function stopLoop() {
+  cancelAnimationFrame(rafId);
+  rafId = 0;
+  paused = true;
 }
 
 /**
