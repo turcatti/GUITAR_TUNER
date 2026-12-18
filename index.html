@@ -10,7 +10,7 @@
 <meta name="apple-mobile-web-app-title" content="Tuner">
 <title>Tuner</title>
 <link rel="preload" href="fonts/outfit-latin.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="css/app.css?v=18">
+<link rel="stylesheet" href="css/app.css?v=19">
 </head>
 <body>
 
@@ -56,16 +56,8 @@
   <!-- background, colour layers: three pre-drawn states (far / near / in tune),
        mixed only by opacity, so changing colour never redraws the blur -->
   <div id="tbg" class="bg bg-glow" aria-hidden="true"></div>
-  <!-- background, static layer: top shade, shade behind the ruler, grain (never changes) -->
-  <svg class="bg bg-static" viewBox="0 0 390 844" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
-    <defs>
-      <filter id="t-grain"><feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" stitchTiles="stitch"/><feColorMatrix values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0.5 0 0 0 -0.12"/></filter>
-      <linearGradient id="t-top" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#05080A" stop-opacity="1"/><stop offset="0.42" stop-color="#05080A" stop-opacity="0.15"/><stop offset="1" stop-color="#05080A" stop-opacity="0"/></linearGradient>
-    </defs>
-    <rect x="-400" y="0" width="1190" height="844" fill="url(#t-top)"/>
-    <rect x="-400" y="-400" width="1190" height="400" fill="#05080A"/>
-    <rect x="-400" y="-400" width="1190" height="1644" filter="url(#t-grain)" opacity="0.55"/>
-  </svg>
+  <!-- background, static layer: top shade and grain (never changes) -->
+  <div class="bg bg-static" aria-hidden="true"><div class="top-shade"></div><div class="grain"></div></div>
 
   <div id="stage" class="stage">
     <div class="topbar">
@@ -146,7 +138,6 @@
   <svg class="bg page-bg" viewBox="0 0 390 844" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
     <defs>
       <filter id="p-soft" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="40"/></filter>
-      <filter id="p-grain"><feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" stitchTiles="stitch"/><feColorMatrix values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0.5 0 0 0 -0.12"/></filter>
     </defs>
     <rect x="-400" y="-400" width="1190" height="1644" fill="#05080A"/>
     <g filter="url(#p-soft)">
@@ -156,8 +147,8 @@
       <ellipse cx="195" cy="784" rx="190" ry="230" fill="#FFB238" opacity="0.35"/>
       <ellipse cx="175" cy="864" rx="150" ry="120" fill="#F27A1A" opacity="0.35"/>
     </g>
-    <rect x="-400" y="-400" width="1190" height="1644" filter="url(#p-grain)" opacity="0.55"/>
   </svg>
+  <div class="bg grain" aria-hidden="true"></div>
   <div class="page-scroll">
     <div class="page-body">
       <div class="page-head">
@@ -228,6 +219,6 @@
   </div>
 </section>
 
-<script type="module" src="src/app.js?v=18"></script>
+<script type="module" src="src/app.js?v=19"></script>
 </body>
 </html>

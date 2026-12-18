@@ -1,11 +1,11 @@
 // Tunings tab (SPEC 7.3, screen 13) and New tuning (SPEC 7.4, screen 14).
 
-import { parseNote, midiToFreq, midiToName, A4_MIN, A4_MAX } from './music.js?v=18';
+import { parseNote, midiToFreq, midiToName, A4_MIN, A4_MAX } from './music.js?v=19';
 import {
   INSTRUMENTS, tuningsFor, currentTuning, favoriteIds, toggleFavorite, standardNotes,
   shortNotes, NEW_DOWN, NEW_UP, midiNotes,
-} from './tunings.js?v=18';
-import { bake } from './bake.js?v=18';
+} from './tunings.js?v=19';
+import { bake, grain } from './bake.js?v=19';
 
 const $ = (id) => document.getElementById(id);
 const CHECK = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#32D74B" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg>';
@@ -205,8 +205,12 @@ export function createPages({ settings, save, changed }) {
     for (const f of copy.querySelectorAll('[id]')) f.id += '-n';
     for (const g of copy.querySelectorAll('[filter]')) g.setAttribute('filter', g.getAttribute('filter').replace(')', '-n)'));
     $('new').prepend(copy);
-    bake(svg);
-    bake(copy);
+    const g = document.querySelector('#tunings .grain').cloneNode();
+    copy.after(g);
+    bake(svg, [], 1);
+    bake(copy, [], 1);
+    grain(document.querySelector('#tunings .grain'));
+    grain(g);
   }
 
   return { renderTunings, openEditor, bakePages };

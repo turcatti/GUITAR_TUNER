@@ -1,9 +1,9 @@
 // Draws the main screen (SPEC 5.1–5.7) from the view state of strings.js.
 
-import { texts } from './strings.js?v=18';
-import { splitNote, clamp } from './music.js?v=18';
-import { bake } from './bake.js?v=18';
-import { chromaticTexts } from './chromatic.js?v=18';
+import { texts } from './strings.js?v=19';
+import { splitNote, clamp } from './music.js?v=19';
+import { bake, grain } from './bake.js?v=19';
+import { chromaticTexts } from './chromatic.js?v=19';
 
 const $ = (id) => document.getElementById(id);
 const NS = 'http://www.w3.org/2000/svg';
@@ -40,9 +40,8 @@ function buildBackground() {
     return mix.lastChild;
   });
   // swap each layer, and the static shade + grain, for a bitmap drawn once
-  layers.forEach((l, i) => bake(l).then((c) => { c.style.opacity = l.style.opacity; layers[i] = c; }));
-  const still = document.querySelector('#tuner .bg-static');
-  if (still) bake(still);
+  layers.forEach((l, i) => bake(l, [], 1).then((c) => { c.style.opacity = l.style.opacity; layers[i] = c; }));
+  grain(document.querySelector('#tuner .bg-static .grain'));
   return { mix, layers };
 }
 

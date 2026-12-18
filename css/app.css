@@ -386,3 +386,13 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .tname { overflow-wrap: anywhere; }
 #tuning-pill.many { gap: 7px; }
 #tuning-pill.many .pill-notes { letter-spacing: 0; }
+
+/* static background layer: the top shade (was an SVG gradient) and the grain tile */
+.bg-static { overflow: hidden; }
+.top-shade {
+  /* the 390 × 844 artboard scaled to cover the screen, bottom-aligned */
+  position: absolute; left: 0; right: 0; bottom: 0; height: max(100%, calc(100vw * 844 / 390));
+  background: linear-gradient(to bottom, #05080A 0%, rgba(5,8,10,0.15) 42%, rgba(5,8,10,0) 100%);
+}
+.grain { position: absolute; inset: 0; background-repeat: repeat; background-position: center bottom; }
+.bg.grain { z-index: -1; }
